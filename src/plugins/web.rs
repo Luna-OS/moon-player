@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 /// `Vivi/<version> ( https://github.com/Loafer19/vivi )`, as MusicBrainz asks for.
 pub fn user_agent() -> String {
     format!(
-        "Vivi/{} ( https://github.com/Loafer19/vivi )",
+        "MoonPlayer/{} ( https://github.com/Luna-OS/moon-player )",
         env!("CARGO_PKG_VERSION")
     )
 }

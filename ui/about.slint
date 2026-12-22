@@ -61,18 +61,18 @@ export component AboutPage inherits VerticalLayout {
     Card {
         HorizontalLayout {
             padding: 20px; spacing: 20px;
-            Image { width: 88px; height: 88px; source: @image-url("../packaging/vivi.png"); image-fit: contain; accessible-role: AccessibleRole.image; accessible-label: "vivi icon"; }
+            Image { width: 88px; height: 88px; source: @image-url("../packaging/moon-player.png"); image-fit: contain; accessible-role: AccessibleRole.image; accessible-label: "Moon Player icon"; }
             VerticalLayout {
                 alignment: center; spacing: 4px; horizontal-stretch: 1;
                 HorizontalLayout { spacing: 10px; alignment: start;
-                    Text { text: "vivi"; color: Theme.fg-1; font-size: Metrics.font-display; font-weight: 700; }
+                    Text { text: "Moon Player"; color: Theme.fg-1; font-size: Metrics.font-display; font-weight: 700; }
                     Rectangle {
                         y: 8px; height: 22px; width: vt.preferred-width + 16px; border-radius: self.height / 2; background: Theme.accent-bg;
                         vt := Text { text: "v" + About.version; color: Theme.accent-bright; font-size: Metrics.font-sm; font-weight: 600; }
                     }
                 }
-                Text { text: "Fast, lightweight media player built on libmpv and Slint."; color: Theme.fg-a1; font-size: Metrics.font-md; wrap: word-wrap; }
-                Text { text: About.license + " · © 2026 Ruslan Popelyshyn"; color: Theme.fg-a3; font-size: Metrics.font-sm; }
+                Text { text: "A fast media player for Windows, calmly under the moon."; color: Theme.fg-a1; font-size: Metrics.font-md; wrap: word-wrap; }
+                Text { text: About.license + " · © 2026 Ruslan Popelyshyn (Vivi), Luna (Moon Player)"; color: Theme.fg-a3; font-size: Metrics.font-sm; }
             }
         }
     }
@@ -86,7 +86,7 @@ export component AboutPage inherits VerticalLayout {
                         font-size: Metrics.font-lg; font-weight: 600;
                         color: About.state == "available" ? Theme.accent-bright : Theme.fg-1;
                         text: About.state == "checking" ? "Checking for updates…"
-                            : About.state == "current" ? "vivi is up to date"
+                            : About.state == "current" ? "Moon Player is up to date"
                             : About.state == "available" ? "Version " + About.latest + " available"
                             : About.state == "error" ? "Could not check for updates" : "Updates";
                     }
@@ -138,11 +138,10 @@ export component AboutPage inherits VerticalLayout {
     Card {
         VerticalLayout {
             padding: 10px; spacing: 0px;
-            LinkRow { title: "Website"; sub: "viviplayer.app"; url: "https://viviplayer.app"; }
             LinkRow { title: "Plugins"; sub: "plugins.viviplayer.app"; url: "https://plugins.viviplayer.app"; }
-            LinkRow { title: "Source code"; sub: "github.com/Loafer19/vivi"; url: "https://github.com/Loafer19/vivi"; }
+            LinkRow { title: "Source code"; sub: "github.com/Luna-OS/moon-player"; url: "https://github.com/Luna-OS/moon-player"; }
             LinkRow { title: "Report a bug"; sub: "Opens a prefilled GitHub issue"; url: "bug"; }
-            LinkRow { title: "License"; sub: About.license; url: "https://github.com/Loafer19/vivi/blob/master/LICENSE"; }
+            LinkRow { title: "License"; sub: About.license; url: "https://github.com/Luna-OS/moon-player/blob/main/LICENSE"; }
         }
     }
     // Credits
@@ -150,6 +149,7 @@ export component AboutPage inherits VerticalLayout {
         VerticalLayout {
             padding: 18px; spacing: 8px;
             SectionHeader { caps: true; text: "CREDITS"; }
+            Text { text: "Based on Vivi by Ruslan Popelyshyn (github.com/Loafer19/vivi, MIT)"; color: Theme.fg-2; font-size: Metrics.font-md; wrap: word-wrap; }
             Text { text: "Playback by libmpv (mpv.io) · Interface by Slint (slint.dev)"; color: Theme.fg-2; font-size: Metrics.font-md; wrap: word-wrap; }
             Text { text: "Data sources: LRCLIB, OpenSubtitles, Jamendo, Internet Archive, AcoustID / MusicBrainz, Discogs, Deezer, iTunes, Last.fm"; color: Theme.fg-a1; font-size: Metrics.font-md; wrap: word-wrap; }
             Text { text: "Design inspired by Juxtopposed's VLC redesign."; color: Theme.fg-a3; font-size: Metrics.font-sm; }

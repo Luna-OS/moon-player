@@ -3,7 +3,7 @@
 use super::*;
 
 pub(crate) fn hex(s: &str) -> Color {
-    let v = u32::from_str_radix(s.trim_start_matches('#'), 16).unwrap_or(0xD37918);
+    let v = u32::from_str_radix(s.trim_start_matches('#'), 16).unwrap_or(0x8E7CFF);
     Color::from_rgb_u8((v >> 16) as u8, (v >> 8) as u8, v as u8)
 }
 
@@ -232,7 +232,7 @@ fn scrobbler_info(c: &Config) -> String {
 fn image_cache_info() -> String {
     let mb = |b: u64| b as f64 / (1024.0 * 1024.0);
     format!(
-        "Thumbnails, covers and station logos in ~/.cache/vivi use {:.1} MB (at most {:.0} MB; oldest go first). They are made again when needed.",
+        "Thumbnails, covers and station logos in ~/.cache/moon-player use {:.1} MB (at most {:.0} MB; oldest go first). They are made again when needed.",
         mb(crate::images::disk_usage()),
         mb(crate::images::DISK_BUDGET)
     )
@@ -250,14 +250,14 @@ fn library_folders(r: &mut Rows) {
     };
     r.cat("Library").section(
         "Library folders",
-        "Scanned for video and music, sub-folders included. Vivi also rescans on start.",
+        "Scanned for video and music, sub-folders included. Moon Player also rescans on start.",
         actions,
     );
     if empty {
         r.push(
             "library.add",
             "No folders yet",
-            "Add the folders that hold your videos and music. Vivi scans them, including sub-folders.",
+            "Add the folders that hold your videos and music. Moon Player scans them, including sub-folders.",
             "empty",
             "Add folder".into(),
         );
@@ -291,7 +291,7 @@ pub(crate) fn all_rows(c: &Config, devices: &[String]) -> Vec<(SettingRow, bool)
         .choice("general.language", "Interface language", "Language of menus and dialogs. Only English is available for now.", &schema::get(c, "general.language"), &["English"])
         .header("Startup")
         .action("interface.onboarding", "Welcome tour", "Show the first-run introduction again.", "Show")
-        .toggle("general.check_updates", "Check for updates automatically", "Ask GitHub for a newer Vivi release when Vivi starts. Nothing else is sent. Settings → About can also check now.", c.general.check_updates)
+        .toggle("general.check_updates", "Check for updates automatically", "Ask GitHub for a newer Moon Player release when Moon Player starts. Nothing else is sent. Settings → About can also check now.", c.general.check_updates)
         .header("Diagnostics")
         .toggle("general.save_log", "Save a log", "Write a log of the player to a file, for bug reports (mpv log-file).", c.general.save_log)
         .path("general.log_file", "Log file", "Where the log is written.", &c.general.log_file)
@@ -302,7 +302,7 @@ pub(crate) fn all_rows(c: &Config, devices: &[String]) -> Vec<(SettingRow, bool)
     // ---------- Interface ----------
     r.cat("Interface")
         .header("Appearance")
-        .seg("interface.theme", "Theme", "System, Light, Dark or OLED (pure black) interface colors. System follows the desktop color scheme when it can be detected, and Light when it cannot (for example a bare session with no portal).", &theme_label(&c.interface.theme), &["System", "Light", "Dark", "OLED"]);
+        .seg("interface.theme", "Theme", "Moon night, Moon day or OLED (pure black) interface colors. System follows the desktop color scheme when it can be detected, and Moon day when it cannot.", &theme_label(&c.interface.theme), &["System", "Moon day", "Moon night", "OLED"]);
     r.push(
         "interface.accent",
         "Accent color",
@@ -316,17 +316,20 @@ pub(crate) fn all_rows(c: &Config, devices: &[String]) -> Vec<(SettingRow, bool)
     ));
     let (pos, top) = if wayland {
         (
-            "Open Vivi at the size it had when it was closed. Wayland compositors choose where windows open.",
+            "Open Moon Player at the size it had when it was closed. Wayland compositors choose where windows open.",
             "Wayland does not let apps keep themselves on top: use your compositor's pin or always-on-top rule instead. Works on X11, Windows and macOS.",
         )
     } else {
         (
-            "Open Vivi at the size and place it had when it was closed.",
+            "Open Moon Player at the size and place it had when it was closed.",
             "Stay in front of other windows. The miniplayer always does.",
         )
     };
     let hides = c.interface.autohide_mode != "never";
     r.seg("interface.bar_icons", "Player bar icons", "Icons on the player's top and bottom bars: two-tone with an accent detail, or single-tone. Other icons stay two-tone; small icons are always single-tone.", &schema::get(c, "interface.bar_icons"), &crate::config::BAR_ICONS)
+        .choice("interface.moon_background", "Moon background", "The sky behind Home and the library in the Moon night theme.", &schema::get(c, "interface.moon_background"), &schema::labels(schema::MOON_BACKGROUND))
+        .slider("interface.moon_visibility", "Background visibility", "How strongly the Moon background shows.", c.interface.moon_visibility, (10.0, 100.0, 5.0), &["10%", "55%", "100%"])
+        .depends(c.interface.moon_background != "none")
         .choice("interface.panel_glass", "Panel transparency", "How much of the video shows through the player's top and bottom bars, the library, the side panel and plugin drawers. Solid hides the video behind them.", &schema::get(c, "interface.panel_glass"), &schema::labels(schema::PANEL_GLASS))
         .header("Toolbar")
         .choice("interface.profile", "Toolbar profile", "Which buttons appear in the bottom bar. Minimal, Default and Power are built in; Custom is your own layout.", &c.interface.profile, &["Minimal", "Default", "Power", "Custom"])
@@ -356,7 +359,7 @@ pub(crate) fn all_rows(c: &Config, devices: &[String]) -> Vec<(SettingRow, bool)
         .seg("interface.autohide_anim", "Animation", "How the bars hide and come back.", &schema::get(c, "interface.autohide_anim"), &schema::labels(schema::AUTOHIDE_ANIM))
         .depends(hides)
         .header("Window")
-        .choice("general.close_button", "Close button", "Minimize to tray keeps music and radio playing with an icon in the system tray (click it to bring Vivi back). Without a system tray, closing quits.", &schema::get(c, "general.close_button"), &crate::config::CLOSE_BUTTON)
+        .choice("general.close_button", "Close button", "Minimize to tray keeps music and radio playing with an icon in the system tray (click it to bring Moon Player back). Without a system tray, closing quits.", &schema::get(c, "general.close_button"), &crate::config::CLOSE_BUTTON)
         .stub_toggle(config::REMEMBER_WINDOW.0, "Remember window size and position", pos, config::REMEMBER_WINDOW.1)
         .stub_toggle(config::ON_TOP.0, "Keep window above other windows", top, config::ON_TOP.1)
         .choice(config::FIT, "Resize window to fit video", "When a video starts, size the window to the video (at most 90 % of the screen). Not while full screen or maximized, and not for windows your window manager tiles.", c.fit(), &config::FIT_CHOICES)
@@ -494,38 +497,16 @@ pub(crate) fn all_rows(c: &Config, devices: &[String]) -> Vec<(SettingRow, bool)
     // The phone remote is the Remote Control extension: a pointer with Install / Enable /
     // Settings, like the seek-bar hint for Chapter Thumbnails.
     let (rc_info, rc_label) = match remote_control_action(c) {
-        Some("Install") => ("Control Vivi from a phone or tablet browser on the same network (QR pairing, PIN). Installs the Remote Control extension.", "Install"),
-        Some(_) => ("Control Vivi from a phone or tablet browser on the same network (QR pairing, PIN). The Remote Control extension is installed but off.", "Enable"),
+        Some("Install") => ("Control Moon Player from a phone or tablet browser on the same network (QR pairing, PIN). Installs the Remote Control extension.", "Install"),
+        Some(_) => ("Control Moon Player from a phone or tablet browser on the same network (QR pairing, PIN). The Remote Control extension is installed but off.", "Enable"),
         None => ("Remote Control is on: pair a phone, change the port or the PIN in its settings.", "Settings…"),
     };
-    r.cat("Remotes")
-        .header("Phone or tablet")
-        .action(REMOTE_CONTROL_ROW, "Phone remote control", rc_info, rc_label)
-        .header("AI agents and scripts")
-        .toggle("general.remote_control", "Allow AI agents and scripts", "Open a local control socket for vivi-mcp (MCP server for AI agents). Off: agents and scripts are refused at once.", schema::get(c, "general.remote_control") == "true");
-    let found = mcp_clients::detect_here();
-    if found.is_empty() {
-        r.push("", "Connect to…", "Claude Desktop, Cursor and VS Code were not found. Add vivi-mcp by hand from viviplayer.app/ai-agents.html, or with the Add to Cursor / Add to VS Code buttons there.", "info", String::new());
-    } else {
-        r.header("Connect to…");
-        for d in found {
-            let path = d.config.display().to_string();
-            let (info, label) = if d.connected {
-                (format!("vivi-mcp is already in {}.", path), "Connected")
-            } else {
-                (
-                    format!("Add a vivi-mcp entry to {} (a .bak backup is kept).", path),
-                    "Connect",
-                )
-            };
-            r.action(
-                &format!("mcp.connect.{}", d.client.id()),
-                d.client.name(),
-                &info,
-                label,
-            );
-        }
-    }
+    r.cat("Remotes").header("Phone or tablet").action(
+        REMOTE_CONTROL_ROW,
+        "Phone remote control",
+        rc_info,
+        rc_label,
+    );
 
     // ---------- Playback ----------
     let speed_labels = ["0.25", "0.5", "0.75", "1", "1.25", "1.5", "1.75", "2"];
@@ -587,7 +568,7 @@ pub(crate) fn all_rows(c: &Config, devices: &[String]) -> Vec<(SettingRow, bool)
         .choice("audio.device", "Output device", "Where the sound plays. System default follows your desktop's choice.", &schema::get(c, "audio.device"), &devs)
         .header("Volume")
         .slider("audio.volume_max", "Maximum volume", "How far the volume goes. Above 100% makes quiet files louder but may distort.", c.audio.volume_max as f64, (100.0, 300.0, 10.0), &["100%", "200%", "300%"])
-        .slider("audio.startup_volume", "Startup volume", "Volume when Vivi starts.", c.audio.startup_volume as f64, (0.0, 100.0, 5.0), &["0%", "50%", "100%"])
+        .slider("audio.startup_volume", "Startup volume", "Volume when Moon Player starts.", c.audio.startup_volume as f64, (0.0, 100.0, 5.0), &["0%", "50%", "100%"])
         .header("Volume leveling")
         .choice("audio.replaygain", "ReplayGain", "Even out the volume between tracks with the ReplayGain tags in the files: per track, or per album so an album keeps its own dynamics. Album uses the track value where a file has no album value.", &schema::get(c, "audio.replaygain"), &config::REPLAYGAIN.map(|(_, l)| l))
         .slider("audio.preamp", "Preamp (dB)", "Added to the ReplayGain value.", c.audio.preamp, (-15.0, 15.0, 0.5), &["−15 dB", "0 dB", "+15 dB"])
@@ -629,7 +610,7 @@ pub(crate) fn all_rows(c: &Config, devices: &[String]) -> Vec<(SettingRow, bool)
     // ---------- Library ----------
     library_folders(&mut r);
     r.header("Metadata and artwork")
-        .toggle("library.thumbnails", "Thumbnails", "Make video thumbnails and album covers with ffmpeg (if installed), cached in ~/.cache/vivi/thumbs.", c.library.thumbnails)
+        .toggle("library.thumbnails", "Thumbnails", "Make video thumbnails and album covers with ffmpeg (if installed), cached in ~/.cache/moon-player/thumbs.", c.library.thumbnails)
         .advanced()
         .action("library.clear_thumbs", "Clear image cache", &image_cache_info(), "Clear")
         .stub_toggle(config::HIDDEN_FILES.0, "Include hidden files", "Also add files whose names start with a dot.", config::HIDDEN_FILES.1);
@@ -678,7 +659,7 @@ pub(crate) fn all_rows(c: &Config, devices: &[String]) -> Vec<(SettingRow, bool)
         .text(
             "network.user_agent",
             "User agent",
-            "How Vivi introduces itself to web servers. Empty uses mpv's default.",
+            "How Moon Player introduces itself to web servers. Empty uses mpv's default.",
             &c.network.user_agent,
             "",
         );
@@ -723,13 +704,22 @@ pub(crate) fn cap(s: &str) -> String {
         .unwrap_or_default()
 }
 
+/// The stored `interface.theme` of a label ([`theme_label`]) or an id from onboarding.
+pub(crate) fn theme_id(v: &str) -> String {
+    match v.trim().to_lowercase().as_str() {
+        "moon night" => "dark".into(),
+        "moon day" => "light".into(),
+        v => v.into(),
+    }
+}
+
 /// Label of `interface.theme` for the Settings segmented control.
 /// "oled" is "OLED"; anything else is the stored word with a capital first letter.
 pub(crate) fn theme_label(s: &str) -> String {
     match s.trim().to_ascii_lowercase().as_str() {
         "oled" => "OLED".into(),
-        "dark" => "Dark".into(),
-        "light" => "Light".into(),
+        "dark" => "Moon night".into(),
+        "light" => "Moon day".into(),
         "system" => "System".into(),
         _ => cap(s.trim()),
     }

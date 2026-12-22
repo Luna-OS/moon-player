@@ -1,0 +1,17 @@
+// The Moon backgrounds (the same pictures as in Moon-Cord), drawn faintly over the page colour.
+import { Theme } from "theme.slint";
+
+export component MoonSky inherits Rectangle {
+    pure function picture(name: string) -> image {
+        if (name == "crescent") { return @image-url("../../assets/moon/crescent.jpg"); }
+        if (name == "horizon") { return @image-url("../../assets/moon/horizon.jpg"); }
+        if (name == "stars") { return @image-url("../../assets/moon/stars.jpg"); }
+        return @image-url("../../assets/moon/night.jpg");
+    }
+    if Theme.sky-on: Image {
+        width: 100%; height: 100%;
+        source: root.picture(Theme.sky);
+        image-fit: cover;
+        opacity: Theme.sky-strength;
+    }
+}

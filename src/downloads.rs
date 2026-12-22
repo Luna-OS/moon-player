@@ -365,7 +365,7 @@ fn now() -> u64 {
 fn restore(mut v: Vec<Job>) -> Vec<Job> {
     for j in v.iter_mut().filter(|j| j.state.running()) {
         j.state = State::Failed;
-        j.error = "Interrupted when Vivi closed".into();
+        j.error = "Interrupted when Moon Player closed".into();
         j.speed = 0;
     }
     v
@@ -1056,7 +1056,10 @@ mod tests {
         q.state = State::Active;
         let r = restore(vec![q]);
         assert_eq!(r[0].state, State::Failed);
-        assert_eq!(detail(&r[0]), "Failed · Interrupted when Vivi closed");
+        assert_eq!(
+            detail(&r[0]),
+            "Failed · Interrupted when Moon Player closed"
+        );
         assert_eq!(State::parse("recording"), Some(State::Active));
         assert_eq!(size(1_500_000), "1.5 MB");
     }

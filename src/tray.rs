@@ -98,7 +98,7 @@ pub fn entries(s: &State) -> Vec<(i32, String, bool)> {
         v.push((PLUGIN + i as i32, label.clone(), true));
     }
     v.push(sep(9));
-    v.push((QUIT, "Quit Vivi".into(), true));
+    v.push((QUIT, "Quit Moon Player".into(), true));
     v
 }
 
@@ -445,7 +445,8 @@ mod linux {
     fn pixmaps() -> Pixmap {
         static P: std::sync::OnceLock<Pixmap> = std::sync::OnceLock::new();
         P.get_or_init(|| {
-            let Ok(img) = image::load_from_memory(include_bytes!("../packaging/vivi.png")) else {
+            let Ok(img) = image::load_from_memory(include_bytes!("../packaging/moon-player.png"))
+            else {
                 return Vec::new();
             };
             [32u32, 64]
@@ -485,7 +486,7 @@ mod linux {
         }
         #[zbus(property)]
         fn title(&self) -> &str {
-            "Vivi"
+            "Moon Player"
         }
         #[zbus(property)]
         fn status(&self) -> &str {
@@ -510,7 +511,7 @@ mod linux {
         #[zbus(property)]
         fn tool_tip(&self) -> (String, Pixmap, String, String) {
             let s = self.st.lock().map(|s| s.0.clone()).unwrap_or_default();
-            ("vivi".into(), Vec::new(), "Vivi".into(), tooltip(&s))
+            ("vivi".into(), Vec::new(), "Moon Player".into(), tooltip(&s))
         }
         #[zbus(property)]
         fn item_is_menu(&self) -> bool {
@@ -777,7 +778,7 @@ mod tests {
                 "Downloads: 2 downloading · 45%",
                 "Free Music",
                 "",
-                "Quit Vivi"
+                "Quit Moon Player"
             ]
         );
         assert_eq!(command_of(&s, PLAY), Some(Cmd::PlayPause));

@@ -1,0 +1,79 @@
+name: Release
+# A tag v<version> (the version in Cargo.toml, with a section in CHANGELOG.md) builds and publishes
+# a release. A manual run only builds, for testing: the files are in the run's artifacts.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    # A failing arm64 build does not hold back the release.
+    continue-on-error: ${{ matrix.arch == 'arm64' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: windows-latest }
+          - { arch: arm64, runner: windows-11-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag is the version in Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-${{ matrix.arch }}
+      - name: libmpv (shinchiro/mpv-winbuild-cmake) and MSVC import library
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: packaging\windows\fetch-libmpv.ps1 -Arch ${{ matrix.arch }}
+      - run: cargo build --release
+        env:
+          VIVI_JAMENDO_CLIENT_ID: ${{ vars.VIVI_JAMENDO_CLIENT_ID }}
+          VIVI_ACOUSTID_KEY: ${{ vars.VIVI_ACOUSTID_KEY }}
+      - name: Portable zip and installer
+        shell: pwsh
+        run: |
+          $ver = (bash scripts/release-version.sh).Trim()
+          $name = "moon-player-$ver-windows-${{ matrix.arch }}-portable"
+          New-Item -ItemType Directory -Force $name, dist | Out-Null
+          Copy-Item target\release\moon-player.exe, mpv\libmpv-2.dll, README.md, LICENSE, CHANGELOG.md $name
+          7z a -tzip -mx=9 -mfb=258 "dist\$name.zip" $name | Out-Null
+          packaging\windows\build-installer.ps1 -Exe target\release\moon-player.exe -Mpv mpv\libmpv-2.dll -Version $ver -Arch ${{ matrix.arch }} -OutDir dist
+      - name: moon-player --version answers
+        shell: pwsh
+        run: |
+          Copy-Item mpv\libmpv-2.dll target\release\
+          $out = & target\release\moon-player.exe --version | Out-String
+          Write-Host $out
+          if ($out -notmatch '^moon-player \d') { throw "moon-player --version printed nothing" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.arch }}
+          path: dist/*
+
+  publish:
+    needs: windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: dist, merge-multiple: true }
+      - name: Checksums and release notes
+        run: |
+          test -f "dist/moon-player-${GITHUB_REF_NAME#v}-windows-x64-setup.exe"
+          (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## \[/{p=index($0,"["v"]")>0; next} p' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --notes-file notes.md --title "Moon Player $GITHUB_REF_NAME"

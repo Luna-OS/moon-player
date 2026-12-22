@@ -2892,6 +2892,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "moon-player"
+version = "0.1.0"
+dependencies = [
+ "embed-resource",
+ "flate2",
+ "image",
+ "libc",
+ "libmpv2",
+ "libmpv2-sys",
+ "lofty",
+ "md5",
+ "qrcode",
+ "rfd",
+ "rusqlite",
+ "rustfft",
+ "rusty-chromaprint",
+ "serde",
+ "serde_json",
+ "sha2",
+ "slint",
+ "slint-build",
+ "symphonia",
+ "toml",
+ "ureq",
+ "walkdir",
+ "zbus",
+ "zip",
+]
+
+[[package]]
 name = "moxcms"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5500,36 +5530,6 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
-
-[[package]]
-name = "vivi"
-version = "0.16.9"
-dependencies = [
- "embed-resource",
- "flate2",
- "image",
- "libc",
- "libmpv2",
- "libmpv2-sys",
- "lofty",
- "md5",
- "qrcode",
- "rfd",
- "rusqlite",
- "rustfft",
- "rusty-chromaprint",
- "serde",
- "serde_json",
- "sha2",
- "slint",
- "slint-build",
- "symphonia",
- "toml",
- "ureq",
- "walkdir",
- "zbus",
- "zip",
-]
 
 [[package]]
 name = "vswhom"

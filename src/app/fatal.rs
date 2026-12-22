@@ -14,7 +14,7 @@ use std::path::PathBuf;
 
 /// `<cache>/vivi-startup.log` (next to mpv's `vivi.log`).
 pub(crate) fn log_path() -> PathBuf {
-    crate::store::cache_dir().join("vivi-startup.log")
+    crate::store::cache_dir().join("moon-player-startup.log")
 }
 
 /// Append `msg` to the start-up log and print it to stderr.
@@ -39,7 +39,7 @@ pub(crate) fn note(msg: &str) {
             .unwrap_or(0);
         let _ = writeln!(
             f,
-            "[{secs}] vivi {} pid {}: {msg}",
+            "[{secs}] moon-player {} pid {}: {msg}",
             env!("CARGO_PKG_VERSION"),
             std::process::id()
         );
@@ -51,7 +51,7 @@ pub(crate) fn report(msg: &str) {
     note(&format!("fatal: {msg}"));
     #[cfg(windows)]
     win::message_box(
-        "Vivi could not start",
+        "Moon Player could not start",
         &format!(
             "{msg}\n\nDetails were written to:\n{}",
             log_path().display()

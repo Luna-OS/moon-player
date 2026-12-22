@@ -1,11 +1,18 @@
 import { Duo } from "duo.slint";
 
-// Design tokens from Figma "VLC Redesign" (Dark/* and Light/* styles). Switched at runtime.
+// Design tokens: the Moon palette, night (dark) and day (light), the same values as the other
+// Moon apps (Moon-Cord, Moon Snip, Moon Explorer). Token names are Vivi's. Switched at runtime.
 export global Theme {
     in-out property <bool> dark: true;
     // Pure black (#000000) surfaces. OLED implies dark: apply_theme sets both.
     in-out property <bool> oled: false;
-    in-out property <color> accent: #D37918;
+    in-out property <color> accent: #8E7CFF;
+    // The sky behind Home and the library (Settings → Interface → Appearance → Moon background,
+    // `interface.moon_background`): "" none, or "night" | "crescent" | "horizon" | "stars".
+    // Night theme only: the day theme and OLED keep their plain page.
+    in-out property <string> sky;
+    in-out property <float> sky-strength: 0.4;
+    out property <bool> sky-on: dark && !oled && sky != "";
     // Player top and bottom bar icons: two-tone (default) or single-tone
     // (Settings → General → Appearance → Player bar icons, `interface.bar_icons`).
     in-out property <bool> bar-duo: true;
@@ -21,52 +28,52 @@ export global Theme {
     out property <color> focus-ring: accent-bright;
     out property <color> accent-bright: dark ? accent.brighter(25%) : accent.darker(10%);
     out property <color> accent-dim: accent.darker(20%);
-    out property <color> accent-bg: dark ? accent.mix(#000000, 22%) : accent.mix(#EDEDED, 30%);
-    out property <color> bg-a1: oled ? #121212 : dark ? #222222 : #D5D5D5;
-    out property <color> bg-a3: oled ? #0D0D0D : dark ? #1B1B1B : #DDDDDD;
-    out property <color> bg-a4: oled ? #080808 : dark ? #191919 : #EDEDED;
-    out property <color> bg-b1: oled ? #000000 : dark ? #0E0E0E : #E7E7E7;
-    out property <color> bg-b2: #090909; // text on accent
-    out property <color> bar: oled ? #000000 : dark ? #191919ED : #EDEDEDF0;
-    out property <color> bar-solid: oled ? #000000 : dark ? #191919 : #EDEDED;
-    out property <color> fg-1: dark ? #EAEAEA : #161616;
-    out property <color> fg-2: dark ? #C6C6C6 : #2E2E2E;
-    out property <color> fg-a1: dark ? #969696 : #3C3C3C;
-    out property <color> fg-a2: dark ? #8F8F8F : #3B3B3B;
-    out property <color> fg-a3: dark ? #6B6B6B : #6B6B6B;
-    out property <color> divider: oled ? #242424 : dark ? #373737 : #ACACAC;
+    out property <color> accent-bg: dark ? accent.mix(oled ? #000000 : #130F28, 28%) : accent.mix(#F5F2FB, 30%);
+    out property <color> bg-a1: oled ? #121212 : dark ? #2A2350 : #DDD5F0;
+    out property <color> bg-a3: oled ? #0D0D0D : dark ? #201A40 : #ECE7F7;
+    out property <color> bg-a4: oled ? #080808 : dark ? #1A1535 : #FBF9FF;
+    out property <color> bg-b1: oled ? #000000 : dark ? #130F28 : #F5F2FB;
+    out property <color> bg-b2: #0C0A1C; // text on accent
+    out property <color> bar: oled ? #000000 : dark ? #1A1535ED : #F7F4FDF0;
+    out property <color> bar-solid: oled ? #000000 : dark ? #1A1535 : #F7F4FD;
+    out property <color> fg-1: dark ? #EEEAFF : #1C1733;
+    out property <color> fg-2: dark ? #D3CCF2 : #3A3357;
+    out property <color> fg-a1: dark ? #ABA3D3 : #4E4670;
+    out property <color> fg-a2: dark ? #A19ACA : #534B75;
+    out property <color> fg-a3: dark ? #8880B0 : #6F6790;
+    out property <color> divider: oled ? #242424 : dark ? #3B3266 : #C3B9DF;
     out property <length> gap: 10px;
 
     // Surfaces
-    out property <color> surface: oled ? #0F0F0F : dark ? #232323 : #E9E9E9;       // dialog card
-    out property <color> surface-head: oled ? #000000 : dark ? #111111 : #DCDCDC;  // dialog title strip
-    out property <color> popup: oled ? #0E0E0E : dark ? #1F1F1F : #E2E2E2;         // menus, dropdown lists
-    out property <color> popup-hover: oled ? #181818 : dark ? #262626 : #DADADA;
-    out property <color> hover: dark ? #FFFFFF0D : #0000000D;     // faint row hover
-    out property <color> bar-dark: oled ? #000000 : dark ? #181818F2 : bar;        // bottom control bar
-    out property <color> bar-line: oled ? #1B1B1B : dark ? #212121 : divider;
+    out property <color> surface: oled ? #0F0F0F : dark ? #1F193F : #FBF9FF;       // dialog card
+    out property <color> surface-head: oled ? #000000 : dark ? #151130 : #ECE7F7;  // dialog title strip
+    out property <color> popup: oled ? #0E0E0E : dark ? #1E183D : #F7F4FD;         // menus, dropdown lists
+    out property <color> popup-hover: oled ? #181818 : dark ? #2A2353 : #E8E1F6;
+    out property <color> hover: dark ? #B8ABFF14 : #3B2E6B0D;     // faint row hover
+    out property <color> bar-dark: oled ? #000000 : dark ? #171230F2 : bar;        // bottom control bar
+    out property <color> bar-line: oled ? #1B1B1B : dark ? #2A2350 : divider;
 
-    out property <color> button: oled ? #0D0D0D : dark ? #161616 : #D4D4D4;        // secondary dialog button
-    out property <color> popup-line: oled ? #242424 : dark ? #2B2B2B : #D0D0D0;
-    out property <color> edge: dark ? #000000 : #CFCFCF;          // slider knob outline
+    out property <color> button: oled ? #0D0D0D : dark ? #1E183D : #E2DBF2;        // secondary dialog button
+    out property <color> popup-line: oled ? #242424 : dark ? #322A5C : #D8CFEC;
+    out property <color> edge: dark ? #0C0A1C : #C9BFE3;          // slider knob outline
     // Form fields (text fields, slider tracks, inactive toggles)
-    out property <color> field: oled ? #000000 : dark ? #0B0B0B : #F6F6F6;
-    out property <color> field-raised: oled ? #141414 : dark ? #222222 : #DADADA;
-    out property <color> field-knob: dark ? #444444 : #BDBDBD;
+    out property <color> field: oled ? #000000 : dark ? #0F0C21 : #FFFFFF;
+    out property <color> field-raised: oled ? #141414 : dark ? #2A2350 : #E2DBF2;
+    out property <color> field-knob: dark ? #5E5394 : #B5A9D8;
     // Onboarding theme cards preview each theme, independent of the live one.
-    out property <color> preview-dark: #0E0E0E;
-    out property <color> preview-dark-bar: #191919;
+    out property <color> preview-dark: #130F28;
+    out property <color> preview-dark-bar: #2A2350;
     out property <color> preview-oled: #000000;
     out property <color> preview-oled-bar: #0D0D0D;
-    out property <color> preview-light: #E7E7E7;
-    out property <color> preview-light-bar: #D5D5D5;
+    out property <color> preview-light: #F5F2FB;
+    out property <color> preview-light-bar: #DDD5F0;
 
     // Overlays
-    out property <color> scrim: #000000A0;        // behind every modal
+    out property <color> scrim: #05030FB0;        // behind every modal
     out property <color> scrim-soft: #00000066;   // over video (miniplayer controls)
     out property <color> scrim-strong: #000000D0; // image zoom
-    out property <color> shadow: #00000080;
-    out property <color> shadow-soft: #00000066;  // menus, dropdowns
+    out property <color> shadow: #05030F8C;
+    out property <color> shadow-soft: #05030F73;  // menus, dropdowns
     out property <color> on-media: #FFFFFF;       // text and icons drawn over video
     out property <color> on-media-dim: #FFFFFF26;
     out property <color> media-chip: #000000A0;   // dark chip over video / thumbnails
@@ -74,36 +81,36 @@ export global Theme {
     out property <color> video-bg: #000000;
 
     // Seek track (Compact / Waveform reference colours)
-    out property <color> track: #090909;
-    out property <color> track-fill: #371F06;
-    out property <color> track-fill-hover: #4A2A08;
+    out property <color> track: #0C0A1C;
+    out property <color> track-fill: #2E2466;
+    out property <color> track-fill-hover: #3D3185;
     out property <color> track-tick: #FFFFFF0D;
     // The boxed (flat) volume track: a plain, subtle colour a little lighter than the bar in
     // dark mode (darker in light mode); the filled part is the plain accent.
-    out property <color> seek-track: dark ? #262626 : #D6D6D6;
-    out property <color> range: #4FC3F7;          // plugin range on the seekbar
+    out property <color> seek-track: dark ? #2F2757 : #D9D0EE;
+    out property <color> range: #7FE3C6;          // plugin range on the seekbar
     // Volume wedge gradient
-    out property <color> meter-low: #95D318;
-    out property <color> meter-mid: #B2A918;
-    out property <color> meter-high: #D37918;
-    out property <color> meter-peak: #FF3737;
+    out property <color> meter-low: #7FE3C6;
+    out property <color> meter-mid: #B8ABFF;
+    out property <color> meter-high: #8E7CFF;
+    out property <color> meter-peak: #FF7C9C;
 
     // Status: fg for text/icons, bg as a solid base (use .with-alpha for tints)
-    out property <color> ok: dark ? #7CC47F : #2E7D32;
-    out property <color> ok-bg: #2E7D32;
-    out property <color> warn: dark ? #E2B44A : #8A6400;
+    out property <color> ok: dark ? #7CF0C4 : #1F7A5C;
+    out property <color> ok-bg: #1F7A5C;
+    out property <color> warn: dark ? #F2C97D : #8A6400;
     out property <color> warn-bg: #B8860B;
-    out property <color> err: dark ? #E57373 : #B23B3B;
-    out property <color> err-bg: #B23B3B;
-    out property <color> info: dark ? #7FB8F0 : #2155C4;
-    out property <color> info-bg: #2A6FDB;
-    out property <color> danger: #E5484D;         // form errors
-    out property <color> neutral-bg: #666666;
+    out property <color> err: dark ? #FF7C9C : #B8325A;
+    out property <color> err-bg: #B8325A;
+    out property <color> info: dark ? #9AB8FF : #4A3FB0;
+    out property <color> info-bg: #5B4BC4;
+    out property <color> danger: #FF5C82;         // form errors
+    out property <color> neutral-bg: #5E5394;
     out property <color> tag-pink: #B03A9A;       // source badge (FMA)
 
     // Full-screen "stage" (karaoke): near-black in dark mode, paper in light mode
-    out property <color> stage: dark ? #0A0A0A : #F4F4F4;
-    out property <color> stage-fg: dark ? #FFFFFF : #141414;
+    out property <color> stage: dark ? #0C0A1C : #F5F2FB;
+    out property <color> stage-fg: dark ? #EEEAFF : #1C1733;
     out property <color> stage-chip: dark ? #FFFFFF12 : #0000000D;
     out property <color> stage-chip-hover: dark ? #FFFFFF22 : #0000001A;
     out property <color> stage-chip-line: dark ? #FFFFFF1A : #00000014;
@@ -120,11 +127,11 @@ export global Metrics {
     out property <length> space-6: 32px;
 
     out property <length> radius-xs: 2px;   // thin tracks, ticks
-    out property <length> radius-sm: 4px;   // buttons, fields
-    out property <length> radius-md: 6px;   // cards, toggles
-    out property <length> radius-lg: 8px;   // panels, popups
-    out property <length> radius-xl: 10px;  // dialogs
-    out property <length> radius-xxl: 16px; // toasts, big cards
+    out property <length> radius-sm: 6px;   // buttons, fields
+    out property <length> radius-md: 9px;   // cards, toggles
+    out property <length> radius-lg: 12px;   // panels, popups
+    out property <length> radius-xl: 16px;  // dialogs
+    out property <length> radius-xxl: 20px; // toasts, big cards
 
     out property <length> font-micro: 10px;
     out property <length> font-xs: 11px;

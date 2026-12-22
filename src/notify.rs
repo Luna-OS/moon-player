@@ -39,7 +39,7 @@ pub fn send(title: &str, body: &str) -> bool {
                 Some("org.freedesktop.Notifications"),
                 "Notify",
                 &(
-                    "Vivi",
+                    "Moon Player",
                     0u32,
                     "vivi",
                     title.as_str(),

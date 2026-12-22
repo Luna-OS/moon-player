@@ -141,7 +141,9 @@ pub(crate) fn confirm_uninstall(a: &AppWindow, id: &str, back: bool) {
             settings::refresh_ui();
             plugins::packages::toast(&match res {
                 Ok(()) => {
-                    format!("Uninstalled {name}. If it is running, it stops when Vivi restarts")
+                    format!(
+                        "Uninstalled {name}. If it is running, it stops when Moon Player restarts"
+                    )
                 }
                 Err(e) => format!("Could not uninstall {name}: {e}"),
             });

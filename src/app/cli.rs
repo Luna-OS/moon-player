@@ -3,7 +3,7 @@
 //! and ignored instead of being opened as files.
 
 pub(crate) const USAGE: &str = "\
-Usage: vivi [OPTIONS] [FILE | URL | vivi://plugin/ID]...
+Usage: moon-player [OPTIONS] [FILE | URL | vivi://plugin/ID]...
 
 Plays the given files or URLs: the first one starts, the rest are queued.
 vivi://plugin/ID opens that plugin in Settings > Extensions > Browse.
@@ -27,9 +27,9 @@ pub(crate) fn version() -> String {
     let v = env!("CARGO_PKG_VERSION");
     let (hash, date) = (env!("VIVI_GIT_HASH"), env!("VIVI_BUILD_DATE"));
     if hash.is_empty() || hash == "unknown" {
-        format!("vivi {v} (built {date})")
+        format!("moon-player {v} (built {date})")
     } else {
-        format!("vivi {v} (commit {hash}, built {date})")
+        format!("moon-player {v} (commit {hash}, built {date})")
     }
 }
 
@@ -109,6 +109,6 @@ mod tests {
         );
         assert_eq!(links, ["vivi://plugin/lyrics"]);
         assert_eq!(unknown, ["--fullscreen"]);
-        assert!(version().starts_with(&format!("vivi {} (", env!("CARGO_PKG_VERSION"))));
+        assert!(version().starts_with(&format!("moon-player {} (", env!("CARGO_PKG_VERSION"))));
     }
 }

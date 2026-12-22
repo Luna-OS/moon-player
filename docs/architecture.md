@@ -1,5 +1,7 @@
 # Architecture overview
 
+Moon Player is Vivi with the Moon look; this page is Vivi's, and "Vivi" in it means the shared code.
+
 Vivi is one Rust binary: libmpv plays, Slint draws, and the mpv render API paints video
 as an underlay beneath the Slint scene. This page maps the source tree; plugin
 distribution and the package format are in [plugins-architecture.md](plugins-architecture.md).
@@ -32,7 +34,7 @@ distribution and the package format are in [plugins-architecture.md](plugins-arc
 | `library.rs`, `libview.rs` | Media library (SQLite cache in WAL mode with `synchronous=NORMAL`, indexes on `kind` and `(artist, album)`; `MediaKind`; scans, thumbnails) and its UI controller (`Nav` sections; finished thumbnails find their rows through a per-model key index). |
 | `menus.rs`, `dialogs.rs`, `overlays.rs`, `mini.rs`, `loading.rs`, `preview.rs` | Menus, small dialogs, Esc handling, miniplayer, stream loading overlay, seekbar preview (shows the Chapter Thumbnails cache, offers the package). |
 | `fx.rs`, `peaks.rs`, `scenes.rs` | Equalizer / filters, seekbar waveform, package thumbnails. |
-| `ipc/`, `mpris.rs`, `desktop.rs`, `about.rs` | Control socket (for `vivi-mcp`): `ipc/mod.rs` socket, connection threads and the `COMMANDS` table, one file per command family (`playback.rs`, `queue.rs`, `bookmarks.rs`, `ui.rs`, `plugins.rs`); MPRIS2, desktop glue, About and update check. |
+| `ipc/`, `mpris.rs`, `desktop.rs`, `about.rs` | Control socket (Unix only, so not in the Windows build): `ipc/mod.rs` socket, connection threads and the `COMMANDS` table, one file per command family (`playback.rs`, `queue.rs`, `bookmarks.rs`, `ui.rs`, `plugins.rs`); MPRIS2, desktop glue, About and update check. |
 | `error.rs` | `Error` (message, I/O, database, JSON) and `error::Result`, replacing `Result<_, String>` step by step (the control-socket commands use it). |
 | `ticker.rs` | The UI thread's shared scheduler for repeating tasks. |
 | `keymap.rs` | Every shortcut, in match order. |
@@ -46,7 +48,7 @@ distribution and the package format are in [plugins-architecture.md](plugins-arc
   `Customize`, `Lyrics`, `Overlays`, ...). Rust reaches them as
   `app.global::<crate::Playback>()`; members never repeat the global's name
   (`Library.items`, not `Library.lib-items`).
-* `ui/core/`: design tokens (`theme.slint`), typed enums (`types.slint`) and shared
+* `ui/core/`: design tokens (`theme.slint`, the Moon palette), the Moon backgrounds (`sky.slint`), typed enums (`types.slint`) and shared
   components (buttons, rows, dropdown, slider, modal, icons).
 * Feature components: `panel.slint`, `library.slint`, `settings.slint`, `toolbar.slint`,
   `plugins.slint`, `dialogs.slint`, `filters.slint`, `menu.slint`, `viz.slint`, ...

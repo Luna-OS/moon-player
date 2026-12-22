@@ -74,7 +74,8 @@ impl Player {
                 "load-commands",
                 "load-auto-profiles",
             ] {
-                init.set_property(o, "no")?;
+                // Moon: an older mpv (Ubuntu 24.04 has 0.37) does not know all of them.
+                let _ = init.set_property(o, "no");
             }
             // Resume: mpv watch-later files in $XDG_STATE_HOME/vivi/watch_later.
             let wl = crate::store::watch_later_dir();

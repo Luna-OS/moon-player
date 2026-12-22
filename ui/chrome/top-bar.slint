@@ -16,7 +16,7 @@ export component TopBar inherits Rectangle {
     callback hovered(bool);
     out property <bool> strip-hover: strip.has-hover;
     accessible-role: AccessibleRole.text;
-    accessible-label: Playback.has-media ? Playback.media-title : "Vivi Media Player";
+    accessible-label: Playback.has-media ? Playback.media-title : "Moon Player";
 
 // ---------- Top bar (title) ----------
 // Hover strip that reveals the bar. It must sit *below* the bar in z-order (declared
@@ -40,7 +40,7 @@ if root.reveal > 0: Rectangle {
         VerticalLayout {
             horizontal-stretch: 1; alignment: center; spacing: 0px;
             Text {
-                text: Playback.has-media ? Playback.media-title : "Vivi Media Player";
+                text: Playback.has-media ? Playback.media-title : "Moon Player";
                 color: Playback.has-media ? Theme.fg-1 : Theme.fg-2;
                 font-size: Playback.has-media && Playback.media-sub != "" ? Metrics.font-md : Metrics.font-base;
                 horizontal-alignment: center; vertical-alignment: center;

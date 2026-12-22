@@ -181,7 +181,16 @@ pub fn apply_theme(a: &AppWindow, c: &Config) {
     let (dark, oled) = theme_flags(&c.interface.theme, system_dark());
     t.set_oled(oled);
     t.set_dark(dark);
-    t.set_accent(hex(&c.interface.accent));
+    t.set_accent(hex(match c.interface.accent.as_str() {
+        // The Moon violet is made for the night; the day page takes its deeper shade.
+        MOON_ACCENT if !dark => "#7D6DE0",
+        a => a,
+    }));
+    t.set_sky(match c.interface.moon_background.as_str() {
+        "none" => "".into(),
+        s => s.into(),
+    });
+    t.set_sky_strength((c.interface.moon_visibility / 100.0).clamp(0.1, 1.0) as f32);
     t.set_bar_duo(config::bar_icons_name(&c.interface.bar_icons) == "Two-tone");
     let settings = a.global::<crate::Settings>();
     settings.set_accent_name(c.interface.accent.clone().into());

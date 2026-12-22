@@ -80,7 +80,7 @@ impl Root {
     }
     #[zbus(property)]
     fn identity(&self) -> &str {
-        "Vivi"
+        "Moon Player"
     }
     #[zbus(property)]
     fn desktop_entry(&self) -> &str {

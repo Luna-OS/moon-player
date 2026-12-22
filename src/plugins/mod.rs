@@ -49,7 +49,7 @@ use std::time::Duration;
 /// How often enabled plugins get [`Plugin::tick`].
 pub const TICK: Duration = Duration::from_millis(100);
 /// User-Agent for plugin HTTP requests.
-pub const USER_AGENT: &str = concat!("vivi/", env!("CARGO_PKG_VERSION"));
+pub const USER_AGENT: &str = concat!("moon-player/", env!("CARGO_PKG_VERSION"));
 
 /// Kind of a plugin setting; maps to a Settings row kind.
 #[derive(Debug, Clone, PartialEq)]
@@ -157,7 +157,7 @@ impl Manifest {
             name: name.into(),
             description: description.into(),
             version: env!("CARGO_PKG_VERSION").into(),
-            author: "Vivi".into(),
+            author: "Moon Player".into(),
             icon: icon.into(),
             settings: Vec::new(),
             default_enabled: true,
@@ -1471,7 +1471,7 @@ pub fn run(id: &str, cmd: &str, args: &[String]) -> bool {
                     v.extend(args.iter().map(String::as_str));
                     r.player.cmd("script-message-to", &v);
                 } else if let Some(a) = r.app.upgrade() {
-                    toast(&a, "This plugin is not running yet: restart Vivi");
+                    toast(&a, "This plugin is not running yet: restart Moon Player");
                 }
             });
         }
@@ -1645,7 +1645,7 @@ pub fn setting_changed(row_id: &str, value: &str) -> Option<String> {
                     format!("Loaded {}", s.manifest.name)
                 }
             } else {
-                "mpv cannot unload scripts: restart Vivi to stop it".into()
+                "mpv cannot unload scripts: restart Moon Player to stop it".into()
             });
         }
         let e = r.entries.iter_mut().find(|e| e.manifest.id == id)?;

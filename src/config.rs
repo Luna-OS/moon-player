@@ -45,6 +45,11 @@ pub struct Interface {
     pub theme: String,
     /// Accent color as `#RRGGBB`.
     pub accent: String,
+    /// The sky behind Home and the library in the night theme:
+    /// "night" | "crescent" | "horizon" | "stars" | "none".
+    pub moon_background: String,
+    /// How strongly it shows, in percent (10–100).
+    pub moon_visibility: f64,
     /// Seconds of mouse inactivity before controls hide (0.5–30; older configs hold a
     /// whole number, which still reads as the delay).
     pub autohide_secs: f64,
@@ -285,7 +290,7 @@ impl Default for General {
             language: "English".into(),
             save_log: false,
             log_file: crate::store::cache_dir()
-                .join("vivi.log")
+                .join("moon-player.log")
                 .to_string_lossy()
                 .into_owned(),
             log_level: "Errors only".into(),
@@ -410,8 +415,10 @@ pub struct Preset {
 impl Default for Interface {
     fn default() -> Self {
         Self {
-            theme: "system".into(),
-            accent: "#D37918".into(),
+            theme: "dark".into(),
+            accent: "#8E7CFF".into(),
+            moon_background: "night".into(),
+            moon_visibility: 30.0,
             autohide_secs: 2.0,
             autohide_mode: "delay".into(),
             autohide_top: true,
@@ -506,7 +513,7 @@ pub fn path() -> PathBuf {
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .unwrap_or_else(|| crate::store::home().join(".config"))
-        .join("vivi")
+        .join("moon-player")
         .join("config.toml")
 }
 
@@ -1117,18 +1124,19 @@ mod toolbar_tests {
     }
 
     #[test]
-    fn new_installs_default_to_system_theme() {
-        assert_eq!(Interface::default().theme, "system");
+    fn new_installs_default_to_moon_night() {
+        assert_eq!(Interface::default().theme, "dark");
+        assert_eq!(Interface::default().accent, "#8E7CFF");
         let i: Interface = toml::from_str("theme = \"dark\"").unwrap();
         assert_eq!(i.theme, "dark");
     }
 
     #[test]
     fn oled_theme_parses_and_round_trips() {
-        assert_eq!(Interface::default().theme, "system");
+        assert_eq!(Interface::default().theme, "dark");
         // A missing key stays the default.
         let i: Interface = toml::from_str("").unwrap();
-        assert_eq!(i.theme, "system");
+        assert_eq!(i.theme, "dark");
         for theme in ["system", "dark", "light", "oled"] {
             let i: Interface = toml::from_str(&format!("theme = \"{theme}\"")).unwrap();
             assert_eq!(i.theme, theme);

@@ -28,8 +28,8 @@ pub fn socket_path() -> std::path::PathBuf {
         return p.into();
     }
     match std::env::var_os("XDG_RUNTIME_DIR") {
-        Some(d) if !d.is_empty() => std::path::PathBuf::from(d).join("vivi.sock"),
-        _ => crate::store::cache_dir().join("vivi.sock"),
+        Some(d) if !d.is_empty() => std::path::PathBuf::from(d).join("moon-player.sock"),
+        _ => crate::store::cache_dir().join("moon-player.sock"),
     }
 }
 
@@ -324,7 +324,7 @@ pub fn setup(app: &crate::AppWindow, player: &std::rc::Rc<crate::player::Player>
                         let _ = writeln!(
                             out,
                             "{}",
-                            json!({ "ok": false, "error": "remote control is off in Vivi's settings" })
+                            json!({ "ok": false, "error": "remote control is off in Moon Player's settings" })
                         );
                         break;
                     }

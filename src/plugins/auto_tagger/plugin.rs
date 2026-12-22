@@ -369,7 +369,7 @@ impl Plugin for AutoTagger {
                     cx.app.global::<crate::TagReview>().set_busy(false);
                     self.render_summary(cx);
                     cx.app.global::<crate::TagReview>().set_status(
-                        "Backups kept in ~/.local/share/vivi/tag-backups · Undo restores tags, covers and names".into(),
+                        "Backups kept in ~/.local/share/moon-player/tag-backups · Undo restores tags, covers and names".into(),
                     );
                     let (t, _, _, f) = result_counts(&self.results);
                     cx.toast(&format!(

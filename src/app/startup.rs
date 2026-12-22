@@ -27,7 +27,7 @@ pub(crate) fn init() -> Result<(), slint::PlatformError> {
         .select()?;
     // Match `StartupWMClass=vivi` in packaging/vivi.desktop so Wayland `app_id` and X11
     // `WM_CLASS` stay "vivi" instead of "AppRun" when launched from an AppImage (#130).
-    let _ = slint::set_xdg_app_id("vivi");
+    let _ = slint::set_xdg_app_id("moon-player");
     Ok(())
 }
 
@@ -97,7 +97,7 @@ pub(crate) fn setup_features(
 
 /// Environment for bundled files, set before any thread starts:
 /// * `SLINT_FONT_PATH`: the Inter font shipped by the Flatpak/AppImage in
-///   `<prefix>/share/vivi/fonts` (next to `<prefix>/bin/vivi`), unless already set.
+///   `<prefix>/share/moon-player/fonts` (next to `<prefix>/bin/vivi`), unless already set.
 /// * `PATH` gets the YouTube plugin's managed yt-dlp folder appended, so mpv's ytdl_hook
 ///   and the library find it when there is no system yt-dlp (always the case in the
 ///   Flatpak). A system yt-dlp earlier in `PATH` still wins.
@@ -105,7 +105,7 @@ fn bundled_env() {
     if std::env::var_os("SLINT_FONT_PATH").is_none() {
         let fonts = std::env::current_exe()
             .ok()
-            .and_then(|e| Some(e.parent()?.parent()?.join("share/vivi/fonts")));
+            .and_then(|e| Some(e.parent()?.parent()?.join("share/moon-player/fonts")));
         if let Some(f) = fonts.filter(|f| f.is_dir()) {
             std::env::set_var("SLINT_FONT_PATH", f);
         }

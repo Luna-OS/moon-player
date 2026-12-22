@@ -13,8 +13,8 @@ thread_local! {
 }
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const REPO: &str = "https://github.com/Loafer19/vivi";
-const LATEST_API: &str = "https://api.github.com/repos/Loafer19/vivi/releases/latest";
+const REPO: &str = "https://github.com/Luna-OS/moon-player";
+const LATEST_API: &str = "https://api.github.com/repos/Luna-OS/moon-player/releases/latest";
 
 /// `"v1.2.3-rc.1"` → `([1, 2, 3], Some("rc.1"))`; missing parts are 0.
 fn parse(v: &str) -> Option<(Vec<u64>, Option<String>)> {
@@ -130,7 +130,7 @@ pub fn pick_asset(install: Install, arch: &str, assets: &[(String, String)]) -> 
             ("-linux-", ".tar.xz"),
             ("-linux-", ".tar.zst"),
         ],
-        Install::Windows => &[("-windows-", ".zip")],
+        Install::Windows => &[("-windows-", "-setup.exe"), ("-windows-", ".zip")],
         Install::MacOs => &[("-macos-", ".zip")],
         Install::Pacman => return None,
     };
@@ -186,7 +186,7 @@ fn build_rows(b: &Build) -> Vec<(&'static str, String)> {
 }
 
 pub fn system_info(b: &Build) -> String {
-    let mut s = String::from("vivi system info\n");
+    let mut s = String::from("Moon Player system info\n");
     for (k, v) in build_rows(b) {
         s += &format!("{k}: {v}\n");
     }
@@ -375,7 +375,7 @@ pub fn setup(
         let build = build.clone();
         g.on_link(move |u| match u.as_str() {
             "bug" => crate::settings::open_url(&bug_url(&build)),
-            "changelog" => crate::settings::open_url(&format!("{REPO}/blob/master/CHANGELOG.md")),
+            "changelog" => crate::settings::open_url(&format!("{REPO}/blob/main/CHANGELOG.md")),
             u => crate::settings::open_url(u),
         });
     }
@@ -444,6 +444,22 @@ mod tests {
         assert_eq!(pick(Install::AppImage, "aarch64"), None);
         assert_eq!(pick(Install::Tarball, "aarch64"), None);
         assert_eq!(pick(Install::Pacman, "x86_64"), None);
+    }
+
+    #[test]
+    fn windows_gets_the_installer_of_its_architecture() {
+        let a: Vec<(String, String)> = [
+            ("moon-player-0.1.0-windows-arm64-portable.zip", "AZ"),
+            ("moon-player-0.1.0-windows-arm64-setup.exe", "AS"),
+            ("moon-player-0.1.0-windows-x64-portable.zip", "XZ"),
+            ("moon-player-0.1.0-windows-x64-setup.exe", "XS"),
+        ]
+        .map(|(n, u)| (n.to_string(), u.to_string()))
+        .to_vec();
+        let pick = |arch, a: &[_]| pick_asset(Install::Windows, arch, a);
+        assert_eq!(pick("x86_64", &a).as_deref(), Some("XS"));
+        assert_eq!(pick("aarch64", &a).as_deref(), Some("AS"));
+        assert_eq!(pick("x86_64", &a[..3]).as_deref(), Some("XZ"));
     }
 
     #[test]

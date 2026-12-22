@@ -1,4 +1,4 @@
-# cargo-deny (run in CI: .github/workflows/ci.yml). `cargo deny check` locally.
+# cargo-deny. Not in our CI; run `cargo deny check` locally when dependencies change.
 
 [graph]
 all-features = false

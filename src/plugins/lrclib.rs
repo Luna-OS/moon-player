@@ -74,7 +74,7 @@ pub fn rank(items: &mut [LrclibItem], duration: f64) {
 
 pub(crate) fn agent() -> ureq::Agent {
     let ua = format!(
-        "{} (https://github.com/Loafer19/vivi)",
+        "{} (https://github.com/Luna-OS/moon-player)",
         crate::plugins::USER_AGENT
     );
     crate::plugins::web::agent_as(12, &ua, true)

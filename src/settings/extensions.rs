@@ -58,7 +58,7 @@ pub(crate) fn extensions_page(r: &mut Rows) {
     r.toggle(
         "ext.autocheck",
         "Check for plugin updates daily",
-        "Download the plugin catalog at most once a day when Vivi starts. Nothing else is sent.",
+        "Download the plugin catalog at most once a day when Moon Player starts. Nothing else is sent.",
         auto,
     );
     r.toggle(
@@ -71,7 +71,7 @@ pub(crate) fn extensions_page(r: &mut Rows) {
     r.toggle(
         "scripts.startup",
         "Load add-ons on startup",
-        "Load enabled mpv scripts and downloaded plugins when Vivi starts.",
+        "Load enabled mpv scripts and downloaded plugins when Moon Player starts.",
         startup,
     )
     .section(
@@ -211,7 +211,7 @@ pub(crate) fn installed(r: &mut Rows, updates: &[plugins::packages::Entry]) {
     r.toggle(
         "scripts.startup",
         "Load add-ons on startup",
-        "Load enabled mpv scripts and downloaded plugins when Vivi starts.",
+        "Load enabled mpv scripts and downloaded plugins when Moon Player starts.",
         startup,
     )
     .action(
@@ -223,7 +223,7 @@ pub(crate) fn installed(r: &mut Rows, updates: &[plugins::packages::Entry]) {
     .action(
         "scripts.rescan",
         "Rescan scripts",
-        "Pick up scripts added since Vivi started.",
+        "Pick up scripts added since Moon Player started.",
         "Rescan",
     );
 }
@@ -269,7 +269,7 @@ pub(crate) fn browse(r: &mut Rows) {
     r.toggle(
         "ext.autocheck",
         "Check for plugin updates daily",
-        "Download the plugin catalog at most once a day when Vivi starts. Nothing else is sent.",
+        "Download the plugin catalog at most once a day when Moon Player starts. Nothing else is sent.",
         auto,
     );
     if catalog.is_empty() {
@@ -301,7 +301,10 @@ pub(crate) fn browse(r: &mut Rows) {
                 vec!["Allow & install", "Cancel"],
             )
         } else if !compatible(&e.min_vivi) {
-            (format!("Needs Vivi {} or newer", e.min_vivi), vec![])
+            (
+                format!("Needs a newer Moon Player (Vivi {} features)", e.min_vivi),
+                vec![],
+            )
         } else if !e.available() && have.is_none() {
             (
                 format!("Not available for {} yet", packages::platform()),

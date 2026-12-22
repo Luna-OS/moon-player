@@ -92,7 +92,7 @@ pub(crate) fn wire(
                 };
                 let mut n = 1;
                 let out = loop {
-                    let f = dir.join(format!("vivi-recording-{n}.mkv"));
+                    let f = dir.join(format!("moon-player-recording-{n}.mkv"));
                     if !f.exists() {
                         break f;
                     }

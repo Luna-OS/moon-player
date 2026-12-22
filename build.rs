@@ -47,14 +47,14 @@ fn main() {
     println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
     println!("cargo:rerun-if-changed=ui");
 
-    // App icon as a Windows resource, so Explorer and shortcuts show it for vivi.exe.
+    // App icon as a Windows resource, so Explorer and shortcuts show it for moon-player.exe.
     #[cfg(windows)]
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
-        println!("cargo:rerun-if-changed=packaging/windows/vivi.rc");
-        println!("cargo:rerun-if-changed=packaging/windows/vivi.ico");
-        embed_resource::compile("packaging/windows/vivi.rc", embed_resource::NONE)
+        println!("cargo:rerun-if-changed=packaging/windows/moon-player.rc");
+        println!("cargo:rerun-if-changed=packaging/windows/moon-player.ico");
+        embed_resource::compile("packaging/windows/moon-player.rc", embed_resource::NONE)
             .manifest_optional()
-            .expect("failed to compile packaging/windows/vivi.rc");
+            .expect("failed to compile packaging/windows/moon-player.rc");
     }
 
     // Dark std-widgets (LineEdit, ScrollView) to match the Figma dark theme.

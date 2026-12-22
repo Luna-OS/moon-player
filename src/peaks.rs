@@ -20,7 +20,7 @@ fn cache_file(path: &Path) -> Option<PathBuf> {
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))?;
     Some(
-        base.join("vivi/peaks")
+        base.join("moon-player/peaks")
             .join(format!("{:016x}.txt", h.finish())),
     )
 }

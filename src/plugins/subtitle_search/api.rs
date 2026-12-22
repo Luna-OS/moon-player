@@ -234,7 +234,11 @@ pub struct Creds {
 }
 
 pub(crate) fn agent() -> ureq::Agent {
-    crate::plugins::web::agent_as(20, &format!("Vivi v{}", env!("CARGO_PKG_VERSION")), false)
+    crate::plugins::web::agent_as(
+        20,
+        &format!("MoonPlayer v{}", env!("CARGO_PKG_VERSION")),
+        false,
+    )
 }
 
 /// The API base: [`API`], or `VIVI_OPENSUBTITLES_API` (a local mock or a mirror) when it

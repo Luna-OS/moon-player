@@ -1,0 +1,87 @@
+name: CI
+on:
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci-test
+          cache-on-failure: true
+      - run: cargo fmt --check
+      - name: libmpv (shinchiro/mpv-winbuild-cmake) and MSVC import library
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The test binaries load libmpv-2.dll at start-up (-AddToPath).
+        run: packaging\windows\fetch-libmpv.ps1 -Arch x64 -AddToPath
+      - run: cargo test
+  # The same packages as a release, built faster (`ci` profile: no fat LTO). To try a pull
+  # request: Actions > the run > Artifacts > moon-player-windows-x64.
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ci-package
+          cache-on-failure: true
+      - name: libmpv (shinchiro/mpv-winbuild-cmake) and MSVC import library
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: packaging\windows\fetch-libmpv.ps1 -Arch x64
+      - run: cargo build --profile ci
+      - name: moon-player --version answers
+        shell: pwsh
+        run: |
+          Copy-Item mpv\libmpv-2.dll target\ci\
+          $out = & target\ci\moon-player.exe --version | Out-String
+          Write-Host "exit code: $LASTEXITCODE"
+          Write-Host $out
+          if ($out -notmatch '^moon-player \d') { throw "moon-player --version printed nothing" }
+      - name: Portable zip and installer
+        shell: pwsh
+        run: |
+          $ver = (bash scripts/release-version.sh).Trim()
+          $name = "moon-player-$ver-windows-x64-portable"
+          New-Item -ItemType Directory -Force $name, dist | Out-Null
+          Copy-Item target\ci\moon-player.exe, mpv\libmpv-2.dll, README.md, LICENSE, CHANGELOG.md $name
+          7z a -tzip -mx=5 "dist\$name.zip" $name | Out-Null
+          packaging\windows\build-installer.ps1 -Exe target\ci\moon-player.exe -Mpv mpv\libmpv-2.dll -Version $ver -Arch x64 -OutDir dist
+      - name: Installer installs, registers and uninstalls silently
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist\*-setup.exe).FullName
+          Start-Process $setup -ArgumentList '/VERYSILENT', '/CURRENTUSER', '/SUPPRESSMSGBOXES', '/NORESTART', '/LOG=install.log' -Wait
+          $app = "$env:LOCALAPPDATA\Programs\Moon Player"
+          foreach ($f in 'moon-player.exe', 'libmpv-2.dll', 'moon-player.ico', 'unins000.exe') { if (-not (Test-Path "$app\$f")) { Get-Content install.log; throw "$f missing" } }
+          Get-ChildItem $app | Format-Table Name, Length
+          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Moon Player.lnk"
+          if (-not (Test-Path $lnk)) { throw "Start menu shortcut missing" }
+          $key = Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall | Where-Object { $_.GetValue('DisplayName') -eq 'Moon Player' }
+          if (-not $key) { throw "uninstaller not registered" }
+          $v = & "$app\moon-player.exe" --version | Out-String
+          if ($v -notmatch '^moon-player \d') { throw "installed moon-player --version printed nothing" }
+          Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          Start-Sleep 3
+          if (Test-Path "$app\moon-player.exe") { throw "uninstall left moon-player.exe" }
+          if (Test-Path $lnk) { throw "uninstall left the shortcut" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: moon-player-windows-x64
+          path: dist/*

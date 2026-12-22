@@ -1,7 +1,7 @@
-# Builds the Inno Setup installer vivi-<Version>-windows-<Arch>-setup.exe.
-#   pwsh packaging/windows/build-installer.ps1 -Exe target\release\vivi.exe -Mpv mpv\libmpv-2.dll `
+# Builds the Inno Setup installer moon-player-<Version>-windows-<Arch>-setup.exe.
+#   pwsh packaging/windows/build-installer.ps1 -Exe target\release\moon-player.exe -Mpv mpv\libmpv-2.dll `
 #        -Version 0.16.9 -Arch x64 -OutDir dist
-# Stages vivi.exe, libmpv-2.dll, the VC++ runtime DLLs vivi.exe imports (copied app-local from
+# Stages moon-player.exe, libmpv-2.dll, the VC++ runtime DLLs moon-player.exe imports (copied app-local from
 # the Visual Studio redist folder, so no separate VC++ Redistributable is needed), the icon and
 # the docs, then runs ISCC (Inno Setup 6; installed with Chocolatey when missing).
 param(
@@ -31,13 +31,13 @@ if ($Version -match '^(\d+\.\d+\.\d+)') {
   throw "Version '$Version' does not start with x.y.z (needed for Inno AppVersion / VersionInfoVersion)"
 }
 
-$stage = Join-Path ([IO.Path]::GetTempPath()) "vivi-installer-stage-$Arch"
+$stage = Join-Path ([IO.Path]::GetTempPath()) "moon-player-installer-stage-$Arch"
 Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $stage | Out-Null
-Copy-Item $Exe, $Mpv, "$PSScriptRoot\vivi.ico" $stage
+Copy-Item $Exe, $Mpv, "$PSScriptRoot\moon-player.ico" $stage
 Copy-Item "$root\README.md", "$root\LICENSE", "$root\CHANGELOG.md" $stage
 
-# App-local VC++ runtime: only the DLLs vivi.exe actually imports.
+# App-local VC++ runtime: only the DLLs moon-player.exe actually imports.
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
 $dumpbin = (Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Host*\*\dumpbin.exe" | Select-Object -First 1).FullName
 $deps = & $dumpbin /dependents $Exe | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^(vcruntime|msvcp|concrt)\S*\.dll$' }
@@ -45,7 +45,7 @@ $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\$Arch\Microsoft.VC*.CRT" -Directory |
 if (-not $crt) { throw "VC++ redist folder for $Arch not found under $vs\VC\Redist\MSVC" }
 foreach ($d in $deps) {
   $src = Join-Path $crt.FullName $d
-  if (-not (Test-Path $src)) { throw "$d (imported by vivi.exe) not in $($crt.FullName)" }
+  if (-not (Test-Path $src)) { throw "$d (imported by moon-player.exe) not in $($crt.FullName)" }
   Copy-Item $src $stage
 }
 Write-Host "VC++ runtime copied app-local from $($crt.FullName): $($deps -join ', ')"
@@ -57,6 +57,6 @@ if (-not (Test-Path $iscc)) {
   choco install innosetup -y --no-progress | Out-Null
   $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
 }
-& $iscc /Qp "/DAppVersion=$numeric" "/DNameVersion=$Version" "/DArch=$Arch" "/DStageDir=$stage" "/DOutputDir=$OutDir" "$PSScriptRoot\vivi.iss"
+& $iscc /Qp "/DAppVersion=$numeric" "/DNameVersion=$Version" "/DArch=$Arch" "/DStageDir=$stage" "/DOutputDir=$OutDir" "$PSScriptRoot\moon-player.iss"
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
-Get-ChildItem "$OutDir\vivi-$Version-windows-$Arch-setup.exe"
+Get-ChildItem "$OutDir\moon-player-$Version-windows-$Arch-setup.exe"

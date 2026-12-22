@@ -59,7 +59,7 @@ component ThemeCard inherits Rectangle {
 }
 
 export component OnboardingDialog inherits Modal {
-    label: "Welcome to vivi";
+    label: "Welcome to Moon Player";
     in-out property <int> step: 0;
     // Saved choice ("system" | "light" | "dark" | "oled"), not Theme.dark: OLED is also dark.
     in property <string> theme: "system";
@@ -118,12 +118,12 @@ export component OnboardingDialog inherits Modal {
         if root.step == 0: Step {
             VerticalLayout {
                 padding-left: root.compact ? 16px : 60px; padding-right: self.padding-left; spacing: 18px; alignment: center;
-                HorizontalLayout { alignment: center; Image { source: @image-url("../packaging/vivi.svg"); width: root.compact ? 56px : 96px; height: self.width; } }
-                Text { text: "Welcome to Vivi!"; color: Theme.fg-1; font-size: root.compact ? Metrics.font-xxl : Metrics.font-display; font-weight: 600; horizontal-alignment: center; }
+                HorizontalLayout { alignment: center; Image { source: @image-url("../packaging/moon-player.svg"); width: root.compact ? 56px : 96px; height: self.width; } }
+                Text { text: "Welcome to Moon Player!"; color: Theme.fg-1; font-size: root.compact ? Metrics.font-xxl : Metrics.font-display; font-weight: 600; horizontal-alignment: center; }
                 HorizontalLayout {
                     alignment: center;
                     Text {
-                        text: "A fast, minimal media player built on mpv. Plays nearly anything, remembers your place, and stays out of your way.";
+                        text: "A fast, calm media player under the moon. Plays nearly anything, remembers your place, and stays out of your way.";
                         color: Theme.fg-a1; font-size: Metrics.font-lg; wrap: word-wrap; horizontal-alignment: center;
                         max-width: 440px;
                     }
@@ -137,8 +137,8 @@ export component OnboardingDialog inherits Modal {
                 HorizontalLayout {
                     spacing: root.theme-gap; alignment: center;
                     ThemeCard { w: root.theme-w; name: "System"; preview: "system"; selected: root.theme == "system"; clicked => { root.set-theme("system"); } }
-                    ThemeCard { w: root.theme-w; name: "Light"; preview: "light"; selected: root.theme == "light"; clicked => { root.set-theme("light"); } }
-                    ThemeCard { w: root.theme-w; name: "Dark"; preview: "dark"; selected: root.theme == "dark"; clicked => { root.set-theme("dark"); } }
+                    ThemeCard { w: root.theme-w; name: "Moon day"; preview: "light"; selected: root.theme == "light"; clicked => { root.set-theme("light"); } }
+                    ThemeCard { w: root.theme-w; name: "Moon night"; preview: "dark"; selected: root.theme == "dark"; clicked => { root.set-theme("dark"); } }
                     ThemeCard { w: root.theme-w; name: "OLED"; preview: "oled"; selected: root.theme == "oled"; clicked => { root.set-theme("oled"); } }
                 }
                 HorizontalLayout {

@@ -4,6 +4,7 @@
 // also show the item count with sort/view/search icons, a #222 divider, then 32 px rows
 // (32 px thumbnail, gap 10, Inter 14; watched rows dimmer with an orange progress line;
 // "⋯" on hover). Home is a 3-column widget grid with a Customize Home button in the header.
+import { MoonSky } from "core/sky.slint";
 import { ScrollView } from "std-widgets.slint";
 import { TextField, Toggle, Segmented } from "core/controls.slint";
 import { Theme, Metrics, Icon, TriIcon } from "core/theme.slint";
@@ -718,12 +719,14 @@ export component LibraryView inherits Rectangle {
     function go(it: LibItem) { root.open(it.key, it.kind); }
 
     background: root.sidebar ? Theme.panel(Theme.bg-b1, 0.95) : Theme.bg-b1;
+    // Full screen only: docked beside a video the panel stays plain (and see-through).
+    if !root.sidebar: MoonSky { width: 100%; height: 100%; }
     TouchArea { }
 
     HorizontalLayout {
         // Icon rail
         Rectangle {
-            width: 50px; background: Theme.bg-a4;
+            width: 50px; background: Theme.sky-on && !root.sidebar ? Theme.bg-a4.with-alpha(0.7) : Theme.bg-a4;
             VerticalLayout {
                 padding-top: 8px; padding-left: 9px; padding-right: 9px; spacing: 14px; alignment: start;
                 RailButton { label: "Home"; icon: "home"; active-icon: @image-url("../assets/icons/layers/home-active-b.svg"); active-accent: @image-url("../assets/icons/layers/home-active-a.svg"); active-dim: @image-url("../assets/icons/layers/home-active-d.svg"); active: root.section == "home"; clicked => { root.navigate("home"); } }
@@ -846,7 +849,7 @@ export component LibraryView inherits Rectangle {
                     if root.nav == "home" && root.query == "": VerticalLayout {
                         spacing: 33px;
                         if root.count == 0 && root.recent-items.length == 0: EmptyState {
-                            picture: @image-url("../packaging/vivi.svg");
+                            picture: @image-url("../packaging/moon-player.svg");
                             title: "Your library is empty";
                             sentence: "Open a file, or add folders in Settings → Library (Ctrl+,). Drop files anywhere to play.";
                             primary-text: "Open file"; secondary-text: "Open stream"; tertiary-text: "Add folders";
@@ -897,7 +900,7 @@ export component LibraryView inherits Rectangle {
                                         dropped => { if (root.dragging) { root.dragging = false; root.home-action("drop", c.id, "\{root.drop-line}"); } }
                                     }
                                     if root.home-edit && !c.on: Text { text: "Hidden. Turn it on to show it here."; color: Theme.fg-a3; font-size: Metrics.font-sm; }
-                                    if root.home-edit && c.on && c.empty: Text { text: "Nothing here yet. It fills in as you use Vivi."; color: Theme.fg-a3; font-size: Metrics.font-sm; }
+                                    if root.home-edit && c.on && c.empty: Text { text: "Nothing here yet. It fills in as you use Moon Player."; color: Theme.fg-a3; font-size: Metrics.font-sm; }
                                     if c.on && !c.empty: VerticalLayout {
                                         vertical-stretch: 1;
                                         spacing: 14px;

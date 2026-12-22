@@ -46,6 +46,14 @@ pub(super) const SUB_AUTO: &Labels = &[
     ("all", "Every subtitle file in the folder"),
 ];
 
+/// Settings → Interface → Appearance → Moon background.
+pub(super) const MOON_BACKGROUND: &Labels = &[
+    ("night", "Moon night"),
+    ("crescent", "Crescent"),
+    ("horizon", "Horizon"),
+    ("stars", "Starry sky"),
+    ("none", "None"),
+];
 /// Settings → Interface → Appearance → Panel transparency (#95).
 pub(super) const PANEL_GLASS: &Labels = &[
     ("solid", "Solid"),
@@ -185,6 +193,20 @@ pub(super) const OTHER: &[Field] = &[
         id: "interface.bar_icons",
         get: Some(|c| crate::config::bar_icons_name(&c.interface.bar_icons).into()),
         set: |c, v| c.interface.bar_icons = crate::config::bar_icons_name(v).into(),
+    },
+    Field {
+        id: "interface.moon_background",
+        get: Some(|c| label(MOON_BACKGROUND, &c.interface.moon_background)),
+        set: |c, v| set_labeled(MOON_BACKGROUND, &mut c.interface.moon_background, v),
+    },
+    Field {
+        id: "interface.moon_visibility",
+        get: Some(|c| c.interface.moon_visibility.to_string()),
+        set: |c, v| {
+            if let Some(n) = num(v) {
+                c.interface.moon_visibility = n.clamp(10.0, 100.0)
+            }
+        },
     },
     Field {
         id: "interface.panel_glass",
@@ -733,6 +755,8 @@ mod tests {
             ("audio.untagged_gain", "-6"),
             ("audio.gapless", "false"),
             ("audio.crossfade_secs", "6"),
+            ("interface.moon_background", "Starry sky"),
+            ("interface.moon_visibility", "70"),
             ("interface.panel_glass", "Solid"),
             ("interface.autohide", "0.5"),
             ("interface.autohide_mode", "Only in fullscreen"),

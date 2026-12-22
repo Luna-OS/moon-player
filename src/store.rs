@@ -20,7 +20,7 @@ fn xdg(var: &str, fallback: &str) -> PathBuf {
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .unwrap_or_else(|| home().join(fallback))
-        .join("vivi")
+        .join("moon-player")
 }
 pub fn state_dir() -> PathBuf {
     xdg("XDG_STATE_HOME", ".local/state")

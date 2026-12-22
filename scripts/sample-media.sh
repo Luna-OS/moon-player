@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Generate a small media tree for testing the library (needs ffmpeg).
-# Usage: scripts/sample-media.sh [dir]   (default: /tmp/vivi-media)
+# Usage: scripts/sample-media.sh [dir]   (default: /tmp/moon-player-media)
 set -euo pipefail
-D=${1:-/tmp/vivi-media}
+D=${1:-/tmp/moon-player-media}
 mkdir -p "$D/Videos/The Wand/Season 1" "$D/Videos/Movies" "$D/Videos/Clips" \
          "$D/Music/Aurora Lane/Night Drive" "$D/Music/Mono Field/Low Tide"
 f() { ffmpeg -v error -y "$@"; }

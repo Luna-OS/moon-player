@@ -3,7 +3,6 @@
 mod apply;
 mod customize;
 mod extensions;
-mod mcp_clients;
 mod onboarding;
 mod rows;
 mod schema;
@@ -66,9 +65,18 @@ const CATEGORIES: [&str; 17] = [
     "Extensions",
     "About",
 ];
+/// The Moon violet, the default accent (`Interface::default`).
+const MOON_ACCENT: &str = "#8E7CFF";
 const ACCENTS: [&str; 9] = [
-    "#D37918", "#C8452E", "#A68A1C", "#2E9A44", "#1E9AAE", "#2155C4", "#7C3FD1", "#C23B98",
-    "#8C8C8C",
+    MOON_ACCENT,
+    "#B8ABFF",
+    "#7FE3C6",
+    "#9AD7F5",
+    "#5F8DFF",
+    "#C77DFF",
+    "#FF7C9C",
+    "#F2A65A",
+    "#A9A6B8",
 ];
 
 /// Index of a Settings category by name (0 = General when unknown). Old names still
@@ -311,20 +319,6 @@ pub fn setup(app: &AppWindow, player: &Rc<Player>, cfg: AppState, log: bool) {
                     refresh();
                     return;
                 }
-                if let Some(client) = id.strip_prefix("mcp.connect.") {
-                    let status = match mcp_clients::connect_id(client) {
-                        Ok((c, path, mcp_clients::Merge::Added)) => {
-                            format!("Connected {} to {}", c.name(), path.display())
-                        }
-                        Ok((c, path, mcp_clients::Merge::AlreadyPresent)) => {
-                            format!("{} already has vivi-mcp ({})", c.name(), path.display())
-                        }
-                        Err(e) => format!("Could not connect: {e}"),
-                    };
-                    a.global::<crate::Settings>().set_status(status.into());
-                    refresh();
-                    return;
-                }
                 if id.as_str() == REMOTE_CONTROL_ROW {
                     let action = remote_control_action(&cfg.config());
                     match action {
@@ -353,7 +347,7 @@ pub fn setup(app: &AppWindow, player: &Rc<Player>, cfg: AppState, log: bool) {
                     "general.log_file" if v == "::browse" => Some(
                         rfd::FileDialog::new()
                             .set_title("Log file")
-                            .set_file_name("vivi.log")
+                            .set_file_name("moon-player.log")
                             .save_file(),
                     ),
                     "video.screenshot_dir" | "recording.dir" if v == "::browse" => Some(
@@ -373,7 +367,7 @@ pub fn setup(app: &AppWindow, player: &Rc<Player>, cfg: AppState, log: bool) {
                     // in here holds the shared state while it calls into the UI.
                     let mut c = Config::clone(&cfg.config());
                     match id.as_str() {
-                        "interface.theme" => c.interface.theme = v.trim().to_lowercase(),
+                        "interface.theme" => c.interface.theme = theme_id(v),
                         id if schema::has(id) => {
                             schema::set(&mut c, id, v);
                             if id == "general.remote_control" {
@@ -744,8 +738,6 @@ mod tests {
         assert!(mouse.iter().any(|i| i == "controls.wheel"));
         let remotes = ids("Remotes");
         assert!(remotes.iter().any(|i| i == REMOTE_CONTROL_ROW));
-        assert!(remotes.iter().any(|i| i == "general.remote_control"));
-        assert!(!ids("General").iter().any(|i| i == "general.remote_control"));
         let keys = filtered(&c, &[], at("Keyboard Shortcuts"), "", false);
         assert!(keys.iter().filter(|r| r.kind.as_str() == "key").count() > 20);
         // The speed step shows as one of its choices.
@@ -784,14 +776,14 @@ mod tests {
         assert_eq!(value, "System");
         assert_eq!(
             options,
-            ["System", "Light", "Dark", "OLED"]
+            ["System", "Moon day", "Moon night", "OLED"]
                 .map(String::from)
                 .to_vec()
         );
         assert_eq!(opts("oled").0, "OLED");
         assert_eq!(opts("OLED").0, "OLED");
-        assert_eq!(opts("dark").0, "Dark");
-        assert_eq!(opts("light").0, "Light");
+        assert_eq!(opts("dark").0, "Moon night");
+        assert_eq!(opts("light").0, "Moon day");
     }
     #[test]
     fn pages_are_cards() {

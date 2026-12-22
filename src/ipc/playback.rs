@@ -220,7 +220,7 @@ pub(super) fn screenshot(_a: &AppWindow, p: &Player, args: &Value) -> Result<Val
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.as_millis())
                 .unwrap_or(0);
-            d.join(format!("vivi-{t}.{ext}"))
+            d.join(format!("moon-player-{t}.{ext}"))
         }
     };
     if let Some(d) = path.parent() {

@@ -490,9 +490,13 @@ pub fn cmp_version(a: &str, b: &str) -> Ordering {
     parse_version(a).cmp(&parse_version(b))
 }
 
-/// Whether this Vivi is new enough for a package.
+/// The Vivi version Moon Player stands on (tools/upstream.json): what `min_vivi` of a package is
+/// compared with. Moon Player's own version is another number.
+pub const VIVI_VERSION: &str = "0.16.9";
+
+/// Whether the Vivi we stand on is new enough for a package.
 pub fn compatible(min_vivi: &str) -> bool {
-    min_vivi.is_empty() || cmp_version(env!("CARGO_PKG_VERSION"), min_vivi) != Ordering::Less
+    min_vivi.is_empty() || cmp_version(VIVI_VERSION, min_vivi) != Ordering::Less
 }
 
 // ---------- installed packages ----------
@@ -632,7 +636,10 @@ pub fn install_with(
             return Err(format!("entry {} missing from package", m.entry));
         }
         if !compatible(&m.min_vivi) {
-            return Err(format!("needs Vivi {} or newer", m.min_vivi));
+            return Err(format!(
+                "needs a newer Moon Player (Vivi {} features)",
+                m.min_vivi
+            ));
         }
         for name in &m.binaries {
             let (b, bytes) = bins
@@ -1059,7 +1066,10 @@ pub fn install(id: &str) {
         return;
     }
     if !compatible(&entry.min_vivi) {
-        status(format!("{} needs Vivi {}", entry.name, entry.min_vivi));
+        status(format!(
+            "{} needs a newer Moon Player (Vivi {} features)",
+            entry.name, entry.min_vivi
+        ));
         return;
     }
     let bins = match entry.binaries_for(&platform()) {
@@ -1109,7 +1119,7 @@ pub fn install(id: &str) {
                             i.manifest.name, i.manifest.version
                         ),
                         (Some(_), _) => format!(
-                            "Updated {} to {}. Restart Vivi to use the new version",
+                            "Updated {} to {}. Restart Moon Player to use the new version",
                             i.manifest.name, i.manifest.version
                         ),
                     }
@@ -1208,14 +1218,14 @@ pub fn action(id: &str, label: &str) {
             let res = rollback(&r, id);
             super::rescan();
             status(match res {
-                Ok(v) => format!("Rolled back to {v}. Restart Vivi to use it"),
+                Ok(v) => format!("Rolled back to {v}. Restart Moon Player to use it"),
                 Err(e) => format!("Could not roll back: {e}"),
             })
         }
         "Uninstall" => {
             let res = remove(id, true);
             status(match res {
-                Ok(()) => "Uninstalled. A running script stops when Vivi restarts".into(),
+                Ok(()) => "Uninstalled. A running script stops when Moon Player restarts".into(),
                 Err(e) => format!("Could not uninstall: {e}"),
             })
         }
@@ -1519,7 +1529,7 @@ mod tests {
             assert_eq!(Path::new(&m.entry).file_stem().unwrap(), e.id.as_str());
             // At most the next minor release: packages may need core support that is on
             // master but not released yet (e.g. 0.13.0 while the crate is still 0.12.x).
-            let (a, b, _) = parse_version(env!("CARGO_PKG_VERSION")).unwrap();
+            let (a, b, _) = parse_version(VIVI_VERSION).unwrap();
             let next = format!("{a}.{}.0", b + 1);
             assert!(cmp_version(&e.min_vivi, &next).is_le(), "{}", e.id);
             // A core replacement must be one this Vivi can open.

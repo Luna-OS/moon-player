@@ -1,8 +1,9 @@
 [package]
-name = "vivi"
-version = "0.16.9"
+name = "moon-player"
+version = "0.1.0"
 edition = "2021"
-description = "Fast, lightweight media player inspired by Juxtopposed's VLC redesign"
+description = "A fast media player for Windows in the Moon look, based on Vivi"
+repository = "https://github.com/Luna-OS/moon-player"
 license = "MIT"
 
 [dependencies]
