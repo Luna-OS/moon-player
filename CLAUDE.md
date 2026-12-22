@@ -39,5 +39,6 @@ CI builds and tests on Windows for every pull request; the installer is in the r
 
 ## Releases
 
-Raise `version` in `Cargo.toml` (and `Cargo.lock`), add its section to `CHANGELOG.md`, merge, then push the
-tag `v<version>`. The Release workflow builds x64 and arm64 and publishes.
+Raise `version` in `Cargo.toml` (and `Cargo.lock`), add its section to `CHANGELOG.md`, merge, then run
+the Release workflow on `main` (Actions → Release → *Run workflow*). It builds x64 and arm64, sets the tag
+`v<version>` and publishes. On another branch it only builds, as a trial.
