@@ -1,0 +1,189 @@
+import { Duo } from "duo.slint";
+
+// Design tokens: the Moon palette, night (dark) and day (light), the same values as the other
+// Moon apps (Moon-Cord, Moon Snip, Moon Explorer). Token names are Vivi's. Switched at runtime.
+export global Theme {
+    in-out property <bool> dark: true;
+    // Pure black (#000000) surfaces. OLED implies dark: apply_theme sets both.
+    in-out property <bool> oled: false;
+    in-out property <color> accent: #8E7CFF;
+    // The sky behind Home and the library (Settings → Interface → Appearance → Moon background,
+    // `interface.moon_background`): "" none, or "night" | "crescent" | "horizon" | "stars".
+    // Night theme only: the day theme and OLED keep their plain page.
+    in-out property <string> sky;
+    in-out property <float> sky-strength: 0.4;
+    out property <bool> sky-on: dark && !oled && sky != "";
+    // Player top and bottom bar icons: two-tone (default) or single-tone
+    // (Settings → General → Appearance → Player bar icons, `interface.bar_icons`).
+    in-out property <bool> bar-duo: true;
+    // The player bars and side panels over the video (Settings → Interface → Appearance → Panel transparency,
+    // `interface.panel_glass`, #95): 0 solid, 1 slightly transparent (default), 2 transparent.
+    in-out property <int> panel-glass: 1;
+    // A panel background: `c` at the panel's usual opacity `slight`, fully opaque when
+    // solid, and at most 75 % when transparent.
+    pure public function panel(c: color, slight: float) -> color {
+        c.with-alpha(root.panel-glass == 0 ? 1 : root.panel-glass == 2 ? min(slight, 0.75) : slight)
+    }
+    // Keyboard focus ring (2px, inside the control).
+    out property <color> focus-ring: accent-bright;
+    out property <color> accent-bright: dark ? accent.brighter(25%) : accent.darker(10%);
+    out property <color> accent-dim: accent.darker(20%);
+    out property <color> accent-bg: dark ? accent.mix(oled ? #000000 : #130F28, 28%) : accent.mix(#F5F2FB, 30%);
+    out property <color> bg-a1: oled ? #121212 : dark ? #2A2350 : #DDD5F0;
+    out property <color> bg-a3: oled ? #0D0D0D : dark ? #201A40 : #ECE7F7;
+    out property <color> bg-a4: oled ? #080808 : dark ? #1A1535 : #FBF9FF;
+    out property <color> bg-b1: oled ? #000000 : dark ? #130F28 : #F5F2FB;
+    out property <color> bg-b2: #0C0A1C; // text on accent
+    out property <color> bar: oled ? #000000 : dark ? #1A1535ED : #F7F4FDF0;
+    out property <color> bar-solid: oled ? #000000 : dark ? #1A1535 : #F7F4FD;
+    out property <color> fg-1: dark ? #EEEAFF : #1C1733;
+    out property <color> fg-2: dark ? #D3CCF2 : #3A3357;
+    out property <color> fg-a1: dark ? #ABA3D3 : #4E4670;
+    out property <color> fg-a2: dark ? #A19ACA : #534B75;
+    out property <color> fg-a3: dark ? #8880B0 : #6F6790;
+    out property <color> divider: oled ? #242424 : dark ? #3B3266 : #C3B9DF;
+    out property <length> gap: 10px;
+
+    // Surfaces
+    out property <color> surface: oled ? #0F0F0F : dark ? #1F193F : #FBF9FF;       // dialog card
+    out property <color> surface-head: oled ? #000000 : dark ? #151130 : #ECE7F7;  // dialog title strip
+    out property <color> popup: oled ? #0E0E0E : dark ? #1E183D : #F7F4FD;         // menus, dropdown lists
+    out property <color> popup-hover: oled ? #181818 : dark ? #2A2353 : #E8E1F6;
+    out property <color> hover: dark ? #B8ABFF14 : #3B2E6B0D;     // faint row hover
+    out property <color> bar-dark: oled ? #000000 : dark ? #171230F2 : bar;        // bottom control bar
+    out property <color> bar-line: oled ? #1B1B1B : dark ? #2A2350 : divider;
+
+    out property <color> button: oled ? #0D0D0D : dark ? #1E183D : #E2DBF2;        // secondary dialog button
+    out property <color> popup-line: oled ? #242424 : dark ? #322A5C : #D8CFEC;
+    out property <color> edge: dark ? #0C0A1C : #C9BFE3;          // slider knob outline
+    // Form fields (text fields, slider tracks, inactive toggles)
+    out property <color> field: oled ? #000000 : dark ? #0F0C21 : #FFFFFF;
+    out property <color> field-raised: oled ? #141414 : dark ? #2A2350 : #E2DBF2;
+    out property <color> field-knob: dark ? #5E5394 : #B5A9D8;
+    // Onboarding theme cards preview each theme, independent of the live one.
+    out property <color> preview-dark: #130F28;
+    out property <color> preview-dark-bar: #2A2350;
+    out property <color> preview-oled: #000000;
+    out property <color> preview-oled-bar: #0D0D0D;
+    out property <color> preview-light: #F5F2FB;
+    out property <color> preview-light-bar: #DDD5F0;
+
+    // Overlays
+    out property <color> scrim: #05030FB0;        // behind every modal
+    out property <color> scrim-soft: #00000066;   // over video (miniplayer controls)
+    out property <color> scrim-strong: #000000D0; // image zoom
+    out property <color> shadow: #05030F8C;
+    out property <color> shadow-soft: #05030F73;  // menus, dropdowns
+    out property <color> on-media: #FFFFFF;       // text and icons drawn over video
+    out property <color> on-media-dim: #FFFFFF26;
+    out property <color> media-chip: #000000A0;   // dark chip over video / thumbnails
+    out property <color> media-track: #00000080;  // progress strip on thumbnails
+    out property <color> video-bg: #000000;
+
+    // Seek track (Compact / Waveform reference colours)
+    out property <color> track: #0C0A1C;
+    out property <color> track-fill: #2E2466;
+    out property <color> track-fill-hover: #3D3185;
+    out property <color> track-tick: #FFFFFF0D;
+    // The boxed (flat) volume track: a plain, subtle colour a little lighter than the bar in
+    // dark mode (darker in light mode); the filled part is the plain accent.
+    out property <color> seek-track: dark ? #2F2757 : #D9D0EE;
+    out property <color> range: #7FE3C6;          // plugin range on the seekbar
+    // Volume wedge gradient
+    out property <color> meter-low: #7FE3C6;
+    out property <color> meter-mid: #B8ABFF;
+    out property <color> meter-high: #8E7CFF;
+    out property <color> meter-peak: #FF7C9C;
+
+    // Status: fg for text/icons, bg as a solid base (use .with-alpha for tints)
+    out property <color> ok: dark ? #7CF0C4 : #1F7A5C;
+    out property <color> ok-bg: #1F7A5C;
+    out property <color> warn: dark ? #F2C97D : #8A6400;
+    out property <color> warn-bg: #B8860B;
+    out property <color> err: dark ? #FF7C9C : #B8325A;
+    out property <color> err-bg: #B8325A;
+    out property <color> info: dark ? #9AB8FF : #4A3FB0;
+    out property <color> info-bg: #5B4BC4;
+    out property <color> danger: #FF5C82;         // form errors
+    out property <color> neutral-bg: #5E5394;
+    out property <color> tag-pink: #B03A9A;       // source badge (FMA)
+
+    // Full-screen "stage" (karaoke): near-black in dark mode, paper in light mode
+    out property <color> stage: dark ? #0C0A1C : #F5F2FB;
+    out property <color> stage-fg: dark ? #EEEAFF : #1C1733;
+    out property <color> stage-chip: dark ? #FFFFFF12 : #0000000D;
+    out property <color> stage-chip-hover: dark ? #FFFFFF22 : #0000001A;
+    out property <color> stage-chip-line: dark ? #FFFFFF1A : #00000014;
+}
+
+// Spacing, radius, type and icon scale. Use these instead of literals.
+export global Metrics {
+    out property <length> focus-ring-w: 2px;
+    out property <length> space-1: 4px;
+    out property <length> space-2: 8px;
+    out property <length> space-3: 12px;
+    out property <length> space-4: 16px;
+    out property <length> space-5: 24px;
+    out property <length> space-6: 32px;
+
+    out property <length> radius-xs: 2px;   // thin tracks, ticks
+    out property <length> radius-sm: 6px;   // buttons, fields
+    out property <length> radius-md: 9px;   // cards, toggles
+    out property <length> radius-lg: 12px;   // panels, popups
+    out property <length> radius-xl: 16px;  // dialogs
+    out property <length> radius-xxl: 20px; // toasts, big cards
+
+    out property <length> font-micro: 10px;
+    out property <length> font-xs: 11px;
+    out property <length> font-sm: 12px;
+    out property <length> font-md: 13px;
+    out property <length> font-base: 14px;
+    out property <length> font-lg: 16px;
+    out property <length> font-h3: 18px;
+    out property <length> font-xl: 20px;
+    out property <length> font-xxl: 24px;
+    out property <length> font-display: 28px;
+
+    out property <length> icon-xs: 14px;
+    out property <length> icon-sm: 16px;
+    out property <length> icon-md: 20px;
+    out property <length> icon-lg: 24px;
+
+    out property <length> row-h: 36px;
+    out property <length> bar-h: 36px;       // Compact / Waveform / Plain bottom bar
+    out property <length> bar-h-classic: 72px;
+    // Seek track and compact volume wedge heights in the bar; both are centred on the
+    // button row so their tracks share one vertical centre.
+    out property <length> bar-track-h: 18px;
+    out property <length> bar-wave-h: 24px;      // Waveform style seek track
+}
+
+export component Icon inherits Image {
+    in property <color> tint: Theme.fg-2;
+    width: 24px; height: 24px;
+    colorize: tint;
+    image-fit: contain;
+}
+
+
+// Two-tone icon drawn from the colour layers made by tools/icon_layers.py:
+// base follows the text colour, accent/dim follow the theme accent.
+// Set `name` (an icon in assets/icons, looked up in Duo) or the three layers directly.
+export component TriIcon inherits Rectangle {
+    in property <string> name;
+    in property <image> base: Duo.base(root.name);
+    in property <image> accent: Duo.accent(root.name);
+    in property <image> dim: Duo.dim(root.name);
+    in property <color> tint: Theme.fg-a2;
+    // On an accent fill (primary buttons) the accent layers take the tint too.
+    in property <color> accent-tint: Theme.accent;
+    in property <color> dim-tint: Theme.accent-dim;
+    // Single-tone: the name's plain art (Duo.single) in `tint`, else every layer in `tint`.
+    in property <bool> flat: false;
+    property <image> single: root.flat ? Duo.single(root.name) : @image-url("");
+    property <bool> use-single: root.flat && root.single.width > 0;
+    width: 24px; height: 24px;
+    Image { width: 100%; height: 100%; source: root.use-single ? root.single : root.base; colorize: root.tint; image-fit: contain; }
+    if !root.use-single: Image { width: 100%; height: 100%; source: root.dim; colorize: root.flat ? root.tint : root.dim-tint; image-fit: contain; }
+    if !root.use-single: Image { width: 100%; height: 100%; source: root.accent; colorize: root.flat ? root.tint : root.accent-tint; image-fit: contain; }
+}

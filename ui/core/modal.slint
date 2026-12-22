@@ -1,0 +1,52 @@
+// One modal: a scrim over the window plus a centred card. Every dialog uses
+// it so the darkness, rounding, border and shadow are identical. Esc is
+// handled by the overlay stack in src/overlays.rs (the topmost open overlay
+// closes), so the modal only needs to report clicks on the scrim.
+import { Theme, Metrics } from "theme.slint";
+
+export component Modal inherits Rectangle {
+    in property <length> card-width: 760px;
+    in property <length> card-height: 480px;
+    // Space kept free around the card on small windows.
+    in property <length> inset: 32px;
+    // Extra space reserved at the bottom (e.g. so the control bar stays visible).
+    in property <length> lift: 0;
+    in property <brush> card-background: Theme.bg-a4;
+    in property <bool> bordered: true;
+    in property <length> card-radius: Metrics.radius-xl;
+    // Backdrop; onboarding uses an opaque one.
+    in property <brush> scrim: Theme.scrim;
+    // Clicking the scrim reports dismissed(); off for dialogs with unsaved edits.
+    in property <bool> dismiss-on-scrim: true;
+    // Card drop shadow; onboarding softens it.
+    in property <color> card-shadow-color: Theme.shadow;
+    in property <length> card-shadow-blur: 24px;
+    in property <length> card-shadow-offset-y: 10px;
+    // Card entrance (onboarding fades it in).
+    in property <float> card-opacity: 1;
+    // Screen-reader name of the dialog (used on the dismiss scrim).
+    in property <string> label: "Dialog";
+    out property <length> card-w: card.width;
+    out property <length> card-h: card.height;
+    callback dismissed();
+    background: root.scrim;
+    TouchArea {
+        accessible-role: button;
+        accessible-label: "Dismiss " + root.label;
+        accessible-enabled: root.dismiss-on-scrim;
+        clicked => { if (root.dismiss-on-scrim) { root.dismissed(); } }
+    }
+    card := Rectangle {
+        width: min(root.card-width, root.width - root.inset);
+        height: min(root.card-height, root.height - root.inset - root.lift);
+        x: (root.width - self.width) / 2;
+        y: max(root.inset / 2, (root.height - root.lift - self.height) / 2);
+        background: root.card-background; border-radius: root.card-radius;
+        border-width: root.bordered ? 1px : 0; border-color: Theme.bg-a1;
+        drop-shadow-blur: root.card-shadow-blur; drop-shadow-offset-y: root.card-shadow-offset-y; drop-shadow-color: root.card-shadow-color;
+        opacity: root.card-opacity;
+        clip: true;
+        TouchArea { }
+        @children
+    }
+}

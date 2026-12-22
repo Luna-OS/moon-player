@@ -1,0 +1,6 @@
+/target
+/mpv
+/mpv-dev.7z
+/dist
+*.mp4
+*.webm

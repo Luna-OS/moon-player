@@ -1,0 +1,136 @@
+// Shared list pieces: section headers, status badges, value chips and a
+// hoverable list row.
+import { Theme, Metrics } from "theme.slint";
+
+// Section heading. Default: a bold title inside panels; `caps`: the small
+// spaced-out uppercase label used above groups (About, Settings).
+export component SectionHeader inherits Text {
+    in property <bool> caps;
+    color: root.caps ? Theme.fg-a3 : Theme.fg-1;
+    font-size: root.caps ? Metrics.font-sm : Metrics.font-base;
+    font-weight: 600;
+    letter-spacing: root.caps ? 0.6px : 0;
+}
+
+export enum BadgeTone { neutral, accent, ok, warn, err, info }
+
+// Small rounded status pill ("Exact match", "HI", "Machine").
+export component Badge inherits Rectangle {
+    in property <string> text;
+    in property <BadgeTone> tone: BadgeTone.neutral;
+    height: 20px; width: bt.preferred-width + 14px; border-radius: self.height / 2;
+    background: root.tone == BadgeTone.accent ? Theme.accent.with-alpha(0.22)
+        : root.tone == BadgeTone.warn ? Theme.warn-bg.with-alpha(0.25)
+        : root.tone == BadgeTone.ok ? Theme.ok-bg.with-alpha(0.25)
+        : root.tone == BadgeTone.err ? Theme.err-bg.with-alpha(0.25)
+        : root.tone == BadgeTone.info ? Theme.info-bg.with-alpha(0.25)
+        : Theme.bg-a1;
+    bt := Text {
+        text: root.text; font-size: Metrics.font-xs; font-weight: 600;
+        horizontal-alignment: center; vertical-alignment: center;
+        color: root.tone == BadgeTone.accent ? Theme.accent-bright
+            : root.tone == BadgeTone.warn ? Theme.warn
+            : root.tone == BadgeTone.ok ? Theme.ok
+            : root.tone == BadgeTone.err ? Theme.err
+            : root.tone == BadgeTone.info ? Theme.info
+            : Theme.fg-a2;
+    }
+}
+
+// Read-only monospace value next to a control ("1.25×").
+export component ValueChip inherits Rectangle {
+    in property <string> text;
+    height: 26px; width: max(52px, bt.preferred-width + 18px); border-radius: Metrics.radius-md; background: Theme.field;
+    bt := Text { text: root.text; color: Theme.fg-2; font-family: "DM Mono"; font-size: Metrics.font-sm; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+// One clickable row in a list or menu. Colours are parameters so menus,
+// dropdown options, presets, the queue and library rows share one hit area
+// and hover logic while keeping their own look. Children are drawn above
+// the row's touch area, so inner buttons still get their clicks.
+export component ListRow inherits Rectangle {
+    in property <bool> selected;
+    // Drawn like hover (e.g. a menu row whose submenu is open).
+    in property <bool> highlighted;
+    in property <bool> enabled: true;
+    in property <length> row-height: Metrics.row-h;
+    in property <length> radius: Metrics.radius-sm;
+    in property <brush> hover-bg: Theme.bg-a1;
+    in property <brush> selected-bg: Theme.accent-bg;
+    // Screen-reader name of the row.
+    in property <string> label;
+    in property <string> description;
+    in property <bool> checked;
+    out property <bool> row-hovered: ta.has-hover;
+    callback clicked();
+    callback entered();
+    // Window coordinates of a right click.
+    callback right-clicked(length, length);
+    height: root.row-height;
+    border-radius: root.radius;
+    background: (ta.has-hover && root.enabled) || root.highlighted ? root.hover-bg : root.selected ? root.selected-bg : transparent;
+    opacity: root.enabled ? 1 : 0.4;
+    ta := TouchArea {
+        enabled: root.enabled; mouse-cursor: pointer;
+        accessible-role: list-item; accessible-label: root.label;
+        accessible-description: root.description;
+        accessible-checked: root.checked;
+        accessible-item-selected: root.selected; accessible-enabled: root.enabled;
+        accessible-action-default => { root.clicked(); }
+        clicked => { root.clicked(); }
+        changed has-hover => { if (self.has-hover) { root.entered(); } }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                root.right-clicked(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    @children
+}
+
+// A row of live plugin content (Home widgets, drawer tabs, `vivi-content`): `label` left,
+// `value` right, a native bar between them when `bar` >= 0 (0–1), an optional `sub` line;
+// `heading` rows are section titles (src/plugins/content.rs).
+export struct LiveRow { label: string, value: string, sub: string, bar: float, heading: bool }
+
+// Solid horizontal bar for a 0–1 fraction (stats, levels, progress): track + accent fill,
+// at least a sliver when the value is above zero.
+export component MeterBar inherits Rectangle {
+    in property <float> value;
+    in property <color> fill: Theme.accent;
+    in property <string> label; // screen-reader name
+    height: 6px; border-radius: self.height / 2; background: Theme.bg-a1;
+    accessible-role: progress-indicator;
+    accessible-label: root.label;
+    accessible-value: round(clamp(root.value, 0, 1) * 100) + "%";
+    Rectangle {
+        x: 0; height: parent.height; border-radius: parent.border-radius;
+        width: root.value <= 0 ? 0px : max(parent.height, parent.width * min(root.value, 1));
+        background: root.fill;
+    }
+}
+
+// Rows of live plugin content; bar rows keep their label and value columns aligned.
+export component LiveRows inherits VerticalLayout {
+    in property <[LiveRow]> rows;
+    in property <length> label-w: 72px;  // label column of bar rows
+    in property <length> value-w: 64px;  // value column of bar rows
+    spacing: 6px;
+    for r[i] in root.rows: VerticalLayout {
+        spacing: 2px;
+        padding-top: r.heading && i > 0 ? 8px : 0px;
+        if r.heading: SectionHeader { caps: true; text: r.label; overflow: elide; }
+        if !r.heading && r.bar >= 0: HorizontalLayout {
+            spacing: 8px;
+            Text { width: root.label-w; text: r.label; color: Theme.fg-a1; font-size: Metrics.font-sm; overflow: elide; vertical-alignment: center; }
+            VerticalLayout { horizontal-stretch: 1; alignment: center; MeterBar { value: r.bar; label: r.label + " " + r.value; } }
+            Text { width: root.value-w; text: r.value; color: Theme.fg-1; font-size: Metrics.font-sm; horizontal-alignment: right; overflow: elide; vertical-alignment: center; }
+        }
+        if !r.heading && r.bar < 0: HorizontalLayout {
+            spacing: 8px;
+            Text { horizontal-stretch: 1; text: r.label; color: Theme.fg-a1; font-size: Metrics.font-sm; overflow: elide; vertical-alignment: center; }
+            Text { text: r.value; color: Theme.fg-1; font-size: Metrics.font-sm; horizontal-alignment: right; vertical-alignment: center; }
+        }
+        if !r.heading && r.sub != "": Text { text: r.sub; color: Theme.fg-a3; font-size: Metrics.font-xs; overflow: elide; }
+    }
+}

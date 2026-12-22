@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- The Moon app icon (Moon Explorer / MoonTask / MoonDisk): night tile, crescent, stars;
+       Moon Player's mark is a mint play triangle. Simplified for 16-32 px (moon-player.ico). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2060"/>
+      <stop offset="1" stop-color="#0b0920"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.7" cy="0.25" r="0.75">
+      <stop offset="0" stop-color="#b9aefb" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#b9aefb" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="moon" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#fdfbff"/>
+      <stop offset="0.55" stop-color="#ddd6ff"/>
+      <stop offset="1" stop-color="#a89cf2"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="112" fill="url(#glow)"/>
+  <!-- crescent: the disc (246,236) r152 without the disc (318,186) r124 -->
+  <path d="M247.5 84A152 152 0 1 0 388.9 287.7A124.1 124.1 0 0 1 247.5 84Z" fill="url(#moon)"/>
+  <path d="M236 236v190l170-95Z" fill="#7fe3c6" stroke="#7fe3c6" stroke-width="30" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,17 @@
+# Changelog
+
+Moon Player's own changes. What came with Vivi is in
+[Vivi's changelog](https://github.com/Loafer19/vivi/blob/master/CHANGELOG.md).
+
+## [0.1.0]
+
+The first Moon Player, based on Vivi 0.16.9.
+
+### Added
+- **The Moon look**: the *Moon night* (default) and *Moon day* themes, rounder shapes, the violet accent and Moon accent colours. *OLED* and *System* are still there.
+- **Moon backgrounds** behind Home and the library in the night theme: Moon night, Crescent, Horizon, Starry sky or none, with a visibility slider (Settings → Interface → Appearance).
+- The Moon Player name and icon. Settings and library live in their own folders, so Vivi can be installed next to it.
+- Updates come from this repository's releases; *Download* gets the installer.
+
+### Removed
+- Everything that is not for Windows: Linux, macOS, Flatpak and Nix packages, and `vivi-mcp`, which does not run on Windows.

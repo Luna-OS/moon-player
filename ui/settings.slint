@@ -1,0 +1,478 @@
+// Settings window per the Figma frames "Settings - General/Interface/…/Extensions"
+// (docs/design/frames/settings-*.png): search + grouped sidebar, section headers,
+// rows built from the reusable controls in controls.slint.
+import { AboutPage } from "about.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Metrics, Icon, TriIcon } from "core/theme.slint";
+import { Dropdown, Toggle, Slider, Segmented, TextField, PathField, AdvancedBar } from "core/controls.slint";
+import { Icons } from "core/icons.slint";
+import { Modal } from "core/modal.slint";
+import { FlatButton, SecondaryButton, ButtonBase, ButtonKind, IconButton } from "core/buttons.slint";
+import { EmptyState } from "core/empty-state.slint";
+import { Badge, BadgeTone } from "core/rows.slint";
+
+export struct SettingRow {
+    id: string,
+    category: string,
+    title: string,
+    info: string,
+    // "toggle" | "choice" | "segmented" | "slider" | "text" | "path" | "action" | "key"
+    // | "color" | "header" | "info" | "advanced" (the collapsible bar)
+    // | "plugin" (Extensions card: title = name, info = description, value = enabled,
+    //   options = [version, author, icon key, source]) | "secret" (hidden text)
+    // | "buttons" (title/info + one button per label; clicked label is the value)
+    // | "folder" (Library folder: title = path, value = file count text; × sends (id, "run"))
+    // | "empty" (empty state of a card: title, info = sentence, value = button label sending (id, "run"))
+    // A "header" with labels shows them as buttons on the right of its title; button i
+    // sends (options[i], "run"). On Settings pages its info is a subtitle, not a tooltip.
+    // | "package" (catalog card: title = name, info = description, value = "confirm"
+    //   while the permission prompt is open, options = [version, author, icon key,
+    //   permissions, state, size, badge ("Recommended" or "")], labels = buttons)
+    kind: string,
+    value: string,
+    options: [string],
+    swatches: [color],
+    labels: [string],
+    minimum: float,
+    maximum: float,
+    step: float,
+    enabled: bool,
+    // Settings pages group rows into cards (src/settings/rows.rs `cards`): "head" (a
+    // header opening a card), "first" (first row of a card without a header), "row"
+    // (a later row: divider above), "" (no card: Advanced Options bar, Extensions window).
+    card: string,
+    // Last row of its card (rounded bottom).
+    card-end: bool,
+    // Depends on the row above it (indented; hidden while that one is off).
+    nested: bool,
+}
+
+// Plugin manifest icon key → icon (see src/plugins Manifest::icon).
+
+
+// Extensions card: icon, name, version · author · source, description and ON/OFF.
+// clip + max-height keep long descriptions inside the fixed-height row.
+component PluginCard inherits Rectangle {
+    in property <SettingRow> setting;
+    callback changed(string, string);
+    property <bool> on: setting.value == "true";
+    border-radius: Metrics.radius-lg;
+    background: Theme.bg-a3;
+    border-width: 1px; border-color: on ? Theme.accent.with-alpha(0.35) : transparent;
+    clip: true;
+    HorizontalLayout {
+        padding: 12px; spacing: 12px;
+        VerticalLayout { alignment: center;
+            Rectangle {
+                width: 40px; height: 40px; border-radius: Metrics.radius-lg;
+                background: on ? Theme.accent.mix(Theme.field, 25%) : Theme.field-raised;
+                TriIcon { width: 22px; height: 22px; name: Icons.plugin-duo(setting.options[2]); tint: on ? Theme.accent : Theme.fg-a2; }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1; alignment: center; spacing: 3px;
+            HorizontalLayout { spacing: 8px;
+                Text {
+                    text: setting.title; color: Theme.fg-1; font-size: Metrics.font-base; font-weight: 600;
+                    overflow: elide; horizontal-stretch: 1;
+                }
+                Text {
+                    text: (setting.options[0] != "" ? "v" + setting.options[0] + "  ·  " : "") + (setting.options[1] != "" ? setting.options[1] + "  ·  " : "") + setting.options[3];
+                    color: Theme.fg-a3; font-size: Metrics.font-xs; vertical-alignment: center; font-family: "DM Mono";
+                    overflow: elide;
+                }
+            }
+            // Exactly 2 lines at 12px. Wrapped text reports its full height as the layout
+            // minimum, so a bare Text grew past the card and painted over the next row;
+            // the fixed-height clipping box keeps long descriptions inside the card.
+            Rectangle {
+                height: 32px; clip: true;
+                Text {
+                    x: 0; y: 0; width: parent.width; height: 32px;
+                    text: setting.info; color: Theme.fg-a2; font-size: Metrics.font-sm;
+                    wrap: word-wrap; overflow: elide; vertical-alignment: top;
+                }
+            }
+        }
+        VerticalLayout { alignment: center;
+            Toggle { on: root.on; label: setting.title; toggled => { root.changed(setting.id, root.on ? "false" : "true"); } }
+        }
+    }
+}
+
+// Catalog card (Extensions → Browse): icon, name (+ "Recommended" badge), meta,
+// description, permissions and Install / Update / Uninstall buttons, or the permission prompt.
+// clip + capped description/meta keep long catalog copy inside the card.
+component PackageCard inherits Rectangle {
+    in property <SettingRow> setting;
+    callback changed(string, string);
+    property <bool> confirm: setting.value == "confirm";
+    border-radius: Metrics.radius-lg;
+    background: Theme.bg-a3;
+    border-width: 1px; border-color: confirm ? Theme.accent : transparent;
+    clip: true;
+    HorizontalLayout {
+        padding: 12px; spacing: 12px;
+        VerticalLayout { alignment: center;
+            Rectangle {
+                width: 40px; height: 40px; border-radius: Metrics.radius-lg; background: Theme.field-raised;
+                TriIcon { width: 22px; height: 22px; name: Icons.plugin-duo(setting.options[2]); tint: Theme.accent; }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1; alignment: center; spacing: 3px;
+            HorizontalLayout { spacing: 8px;
+                Text {
+                    text: setting.title; color: Theme.fg-1; font-size: Metrics.font-base; font-weight: 600;
+                    overflow: elide; horizontal-stretch: 0; min-width: min(96px, self.preferred-width); // a few letters stay next to the badge
+                }
+                if setting.options.length > 6 && setting.options[6] != "": VerticalLayout { alignment: center;
+                    Badge { text: setting.options[6]; tone: BadgeTone.accent; }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Text {
+                    text: "v" + setting.options[0] + "  ·  " + setting.options[1] + "  ·  " + setting.options[5];
+                    color: Theme.fg-a3; font-size: Metrics.font-xs; vertical-alignment: center; font-family: "DM Mono";
+                    overflow: elide;
+                }
+            }
+            Rectangle {  // 2 lines, clipped (see PluginCard)
+                height: 32px; clip: true;
+                Text {
+                    x: 0; y: 0; width: parent.width; height: 32px;
+                    text: setting.info; color: Theme.fg-a2; font-size: Metrics.font-sm;
+                    wrap: word-wrap; overflow: elide; vertical-alignment: top;
+                }
+            }
+            Text {
+                text: root.confirm ? setting.options[4] : setting.options[3] + (setting.options[4] != "" ? "  ·  " + setting.options[4] : "");
+                color: root.confirm ? Theme.fg-1 : Theme.fg-a3; font-size: Metrics.font-xs;
+                wrap: word-wrap; overflow: elide; height: 16px;
+            }
+        }
+        VerticalLayout { alignment: center; spacing: 4px;
+            for l in setting.labels: FlatButton { text: l; enabled: setting.enabled; clicked => { root.changed(setting.id, l); } }
+        }
+    }
+}
+
+component Info inherits Rectangle {
+    in property <string> text;
+    width: 18px; height: 18px;
+    Icon { source: @image-url("../assets/icons/info.svg"); width: 16px; height: 16px; tint: ta.has-hover ? Theme.accent : Theme.fg-a3; }
+    ta := TouchArea { accessible-role: button; accessible-label: "More information"; accessible-description: root.text; }
+    if ta.has-hover: Rectangle {
+        x: 24px; y: -6px; z: 10;
+        width: 280px; height: tip.preferred-height + 16px;
+        background: Theme.bg-a1; border-radius: Metrics.radius-sm; border-width: 1px; border-color: Theme.divider;
+        tip := Text { x: 8px; y: 8px; width: parent.width - 16px; text: root.text; wrap: word-wrap; color: Theme.fg-1; font-size: Metrics.font-sm; }
+    }
+}
+
+component Swatch inherits Rectangle {
+    in property <string> label;
+    in property <color> swatch;
+    in property <bool> selected;
+    callback clicked();
+    width: 30px; height: 30px; border-radius: Metrics.radius-sm;
+    background: selected ? Theme.accent.mix(Theme.field, 30%) : transparent;
+    Rectangle { width: 18px; height: 18px; border-radius: Metrics.radius-xs; background: root.swatch; }
+    TouchArea { accessible-role: button; accessible-label: root.label; accessible-checked: root.selected; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// One settings row; also used by the Extensions window (ui/extensions.slint).
+// Rows with a `card` draw their slice of a card like About's (ui/about.slint `Card`):
+// rounded corners at the card's top and bottom, a divider between rows.
+export component Row inherits Rectangle {
+    in property <SettingRow> setting;
+    in-out property <bool> advanced;
+    callback changed(string, string);
+    callback advanced-toggled(bool);
+    property <bool> in-card: setting.card != "";
+    property <bool> head: setting.card == "head";
+    property <bool> top: root.head || setting.card == "first";
+    property <length> pad: 16px;                                   // inside the card
+    property <length> gap: root.top ? 16px : 0px;                    // above a card
+    property <length> tail: setting.card-end ? 8px : 0px;            // below its last row
+    property <length> inset-l: root.in-card ? root.pad + (setting.nested ? 24px : 0px) : 0px;
+    property <length> inset-r: root.in-card ? root.pad : 0px;
+    property <length> ctl-w: min(300px, (root.width - root.inset-l - root.inset-r) * 0.45);
+    property <length> body: setting.kind == "plugin" ? 76px : setting.kind == "package" ? 104px
+        : setting.kind == "header" ? (!root.in-card ? 48px : setting.info != "" ? 66px : 52px)
+        : setting.kind == "advanced" ? 56px : setting.kind == "folder" ? 52px : setting.kind == "empty" ? 248px
+        : setting.kind == "slider" && setting.labels.length > 0 ? (root.in-card ? 62px : 58px)
+        : root.in-card ? 48px : 42px;
+    height: root.gap + root.body + root.tail;
+    if root.in-card: Rectangle {
+        y: root.gap; width: parent.width; height: root.body + root.tail; clip: true;
+        // The card outline, cut at the row's edges unless the card starts / ends here.
+        Rectangle {
+            y: root.top ? 0px : -16px; width: parent.width;
+            height: parent.height + (root.top ? 0px : 16px) + (setting.card-end ? 0px : 16px);
+            background: Theme.bg-a3; border-radius: Metrics.radius-lg;
+            border-width: 1px; border-color: Theme.bg-a1;
+        }
+        if setting.card == "row": Rectangle {
+            x: root.inset-l; y: 0px; width: parent.width - root.inset-l - root.pad; height: 1px;
+            background: Theme.divider.with-alpha(0.5);
+        }
+    }
+    if setting.kind == "header" && !root.in-card: Text {
+        x: 0; y: 20px; text: setting.title; color: Theme.fg-1; font-weight: 600; font-size: Metrics.font-lg;
+    }
+    if setting.kind == "header" && root.in-card: HorizontalLayout {
+        y: root.gap; width: parent.width; height: root.body; padding-left: root.pad; padding-right: root.pad; spacing: 8px;
+        VerticalLayout { alignment: center; horizontal-stretch: 1; spacing: 3px;
+            Text { text: setting.title; color: Theme.fg-1; font-weight: 600; font-size: Metrics.font-lg; overflow: elide; }
+            if setting.info != "": Text { text: setting.info; color: Theme.fg-a3; font-size: Metrics.font-sm; overflow: elide; }
+        }
+        for l[i] in setting.labels: VerticalLayout { alignment: center;
+            SecondaryButton { text: l; clicked => { root.changed(setting.options[i], "run"); } } }
+    }
+    if setting.kind == "advanced": AdvancedBar {
+        y: 8px; width: parent.width; expanded <=> root.advanced;
+        toggled(e) => { root.advanced-toggled(e); }
+    }
+    if setting.kind == "plugin": PluginCard {
+        y: 6px; height: parent.height - 6px; width: parent.width;
+        setting: root.setting;
+        changed(id, v) => { root.changed(id, v); }
+    }
+    if setting.kind == "package": PackageCard {
+        y: 6px; height: parent.height - 6px; width: parent.width;
+        setting: root.setting;
+        changed(id, v) => { root.changed(id, v); }
+    }
+    // Library folder: icon, path and file count, remove button (brighter on hover).
+    if setting.kind == "folder": Rectangle {
+        y: root.gap; width: parent.width; height: root.body;
+        fta := TouchArea {
+            width: parent.width; height: parent.height;
+            accessible-role: list-item;
+            accessible-label: "Library folder: " + setting.title;
+            accessible-description: setting.value;
+        }
+        HorizontalLayout {
+            padding-left: root.inset-l; padding-right: root.inset-r - 6px; spacing: 12px;
+            VerticalLayout { alignment: center; TriIcon { name: "folder"; width: 22px; height: 22px; } }
+            VerticalLayout { alignment: center; horizontal-stretch: 1; spacing: 2px;
+                Text { text: setting.title; color: Theme.fg-1; font-size: Metrics.font-md; overflow: elide; }
+                if setting.value != "": Text { text: setting.value; color: Theme.fg-a3; font-size: Metrics.font-sm; }
+            }
+            VerticalLayout { alignment: center;
+                IconButton {
+                    icon: @image-url("../assets/icons/close.svg"); tip: "Remove from the library";
+                    opacity: fta.has-hover ? 1 : 0.55;
+                    clicked => { root.changed(setting.id, "run"); }
+                } }
+        }
+    }
+    // Empty card: a line of text and the button that fills it.
+    if setting.kind == "empty": EmptyState {
+        y: root.gap; width: parent.width;
+        icon: "new_folder"; title: setting.title; sentence: setting.info;
+        primary-text: setting.value; pad-top: 16px;
+        primary => { root.changed(setting.id, "run"); }
+    }
+    if setting.kind != "header" && setting.kind != "advanced" && setting.kind != "plugin" && setting.kind != "package"
+        && setting.kind != "folder" && setting.kind != "empty": HorizontalLayout {
+        y: root.gap; width: parent.width; height: root.body;
+        spacing: 10px; padding-top: 5px; padding-bottom: 5px; padding-left: root.inset-l; padding-right: root.inset-r;
+        HorizontalLayout {
+            spacing: 6px; horizontal-stretch: 1; alignment: start;
+            Text { text: setting.title; color: setting.enabled ? Theme.fg-a1 : Theme.fg-a3.with-alpha(0.6); font-size: Metrics.font-md; vertical-alignment: center; overflow: elide; }
+            if setting.info != "": VerticalLayout { alignment: center; Info { text: setting.info; } }
+        }
+        if setting.kind == "toggle": VerticalLayout { alignment: center;
+            Toggle { on: setting.value == "true"; enabled: setting.enabled; label: setting.title; toggled => { root.changed(setting.id, setting.value == "true" ? "false" : "true"); } } }
+        if setting.kind == "choice": VerticalLayout { alignment: center;
+            Dropdown { width: root.ctl-w; options: setting.options; value: setting.value; label: setting.title; selected(i, o) => { root.changed(setting.id, o); } } }
+        if setting.kind == "segmented": VerticalLayout { alignment: center;
+            Segmented { width: root.ctl-w; options: setting.options; value: setting.value; enabled: setting.enabled; label: setting.title; selected(o) => { root.changed(setting.id, o); } } }
+        if setting.kind == "color": VerticalLayout { alignment: center;
+            Rectangle { width: root.ctl-w; height: 34px; border-radius: Metrics.radius-md; background: Theme.field;
+                HorizontalLayout { padding: 2px; alignment: space-between;
+                    for o[i] in setting.options: Swatch { label: o; swatch: setting.swatches[i]; selected: o == setting.value; clicked => { root.changed(setting.id, o); } } } } }
+        if setting.kind == "text": VerticalLayout { alignment: center;
+            TextField {
+                width: root.ctl-w; text: setting.value; enabled: setting.enabled; label: setting.title;
+                placeholder: setting.options.length > 0 ? setting.options[0] : "";
+                accepted(t) => { root.changed(setting.id, t); }
+                edited(t) => { root.changed(setting.id, t); }
+            } }
+        if setting.kind == "secret": VerticalLayout { alignment: center;
+            TextField {
+                width: root.ctl-w; text: setting.value; enabled: setting.enabled; password: true; label: setting.title;
+                placeholder: "Not set";
+                accepted(t) => { root.changed(setting.id, t); }
+                edited(t) => { root.changed(setting.id, t); }
+            } }
+        if setting.kind == "path": VerticalLayout { alignment: center;
+            PathField {
+                width: root.ctl-w; text: setting.value; enabled: setting.enabled; label: setting.title;
+                edited(t) => { root.changed(setting.id, t); }
+                browse => { root.changed(setting.id, "::browse"); }
+            } }
+        if setting.kind == "slider": HorizontalLayout {
+            spacing: 10px; width: root.ctl-w;
+            VerticalLayout { alignment: center; horizontal-stretch: 1;
+                Slider {
+                    value: setting.value.to-float(); minimum: setting.minimum; maximum: setting.maximum; step: setting.step;
+                    labels: setting.labels; enabled: setting.enabled; label: setting.title;
+                    changed(v) => { root.changed(setting.id, v); }
+                } }
+            if setting.labels.length == 0: Text { width: 44px; text: round(setting.value.to-float() * 100) / 100; color: Theme.fg-a2; font-family: "DM Mono"; font-size: Metrics.font-sm; vertical-alignment: center; horizontal-alignment: right; }
+        }
+        if setting.kind == "buttons": HorizontalLayout { alignment: end; spacing: 4px;
+            for l in setting.labels: VerticalLayout { alignment: center;
+                ButtonBase { kind: root.in-card ? ButtonKind.secondary : ButtonKind.flat; text: l; enabled: setting.enabled; clicked => { root.changed(setting.id, l); } } } }
+        if setting.kind == "action": VerticalLayout { alignment: center;
+            ButtonBase { kind: root.in-card ? ButtonKind.secondary : ButtonKind.flat; text: setting.value; enabled: setting.enabled; clicked => { root.changed(setting.id, "run"); } } }
+        if setting.kind == "key": HorizontalLayout { spacing: 4px; alignment: end; padding-top: 4px; padding-bottom: 4px;
+            Rectangle {
+                width: kt.preferred-width + 16px; border-radius: Metrics.radius-sm; background: Theme.field;
+                kt := Text { text: setting.value; color: Theme.fg-2; font-family: "DM Mono"; font-size: Metrics.font-sm; vertical-alignment: center; horizontal-alignment: center; }
+            }
+        }
+    }
+}
+
+export component SettingsDialog inherits Modal {
+    label: "Settings";
+    in property <[string]> categories;
+    property <bool> narrow: root.width < 760px;
+    in property <[SettingRow]> rows;
+    in-out property <int> category: 0;
+    in-out property <bool> advanced: false;
+    in property <string> status;
+    in-out property <string> search;
+    callback changed(string, string);
+    callback refresh(int, string, bool); // category, search, advanced
+    callback close();
+    // Sidebar icon names (two-tone, see TriIcon) and group labels, in category order (see settings.rs CATEGORIES).
+    // The selected category draws `<name>-active` (solid accent art), like the library rail.
+    property <[string]> icons: [
+        "preferences", "interface", "privacy",
+        "skip", "hotkeys", "mouse", "remote",
+        "playback", "video", "audio", "subtitles", "folder",
+        "streaming", "speed", "record", "plugins", "info",
+    ];
+    function group(i: int) -> string {
+        i == 0 ? "App" : i == 3 ? "Controls" : i == 7 ? "Media" : i == 12 ? "System" : ""
+    }
+    function go(i: int) { root.search = ""; root.category = i; root.advanced = false; root.refresh(i, "", false); }
+
+    card-width: 1048px;
+    property <length> full-card-h: 865px;
+    property <length> roomy-inset: 48px;
+    property <length> tight-inset: 16px;
+    card-height: root.narrow ? root.height : root.full-card-h;
+    // On a short window the usual 48px inset shrinks the 865px card (712px on
+    // a 760px window) and leaves System / the last rows below the fold.
+    inset: root.narrow || root.height < root.full-card-h + root.roomy-inset ? root.tight-inset : root.roomy-inset;
+    dismissed => { root.close(); }
+
+    HorizontalLayout {
+        // Sidebar: search + grouped categories (a dropdown on narrow windows)
+        if !root.narrow: Rectangle {
+            width: 240px; background: Theme.bg-b1;
+            VerticalLayout {
+                padding: 8px; spacing: 8px;
+                Rectangle {
+                    height: 40px; border-radius: Metrics.radius-md; background: Theme.bg-a3;
+                    TriIcon { x: 10px; width: 20px; height: 20px; name: "search"; tint: Theme.fg-a3; }
+                    TextField {
+                        x: 30px; width: parent.width - 34px; height: parent.height; background: transparent;
+                        text <=> root.search; placeholder: "Search"; label: "Search settings";
+                        edited(t) => { root.refresh(root.category, t, root.advanced); }
+                    }
+                }
+                Rectangle {
+                    vertical-stretch: 1; border-radius: Metrics.radius-md; background: Theme.bg-a3;
+                    Flickable {
+                        VerticalLayout {
+                            padding: 6px; spacing: 2px; alignment: start;
+                            for c[i] in root.categories: VerticalLayout {
+                                spacing: 2px;
+                                if root.group(i) != "": Text {
+                                    height: 36px; text: root.group(i); color: Theme.fg-a3; font-size: Metrics.font-md;
+                                    vertical-alignment: center;
+                                }
+                                Rectangle {
+                                    height: 40px; border-radius: Metrics.radius-md;
+                                    property <bool> sel: i == root.category && root.search == "";
+                                    background: sel ? Theme.bg-a1 : (cta.has-hover ? Theme.bg-a1.mix(Theme.bg-a3, 50%) : transparent);
+                                    TriIcon { x: 10px; width: 22px; height: 22px; name: parent.sel ? root.icons[i] + "-active" : root.icons[i]; tint: Theme.fg-a2; }
+                                    Text {
+                                        x: 46px; text: c; vertical-alignment: center; height: parent.height; font-size: Metrics.font-base;
+                                        color: parent.sel ? Theme.fg-1 : Theme.fg-a1;
+                                    }
+                                    cta := TouchArea { accessible-role: tab; accessible-label: c; accessible-item-selected: parent.sel; mouse-cursor: pointer; clicked => { root.go(i); } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Content
+        VerticalLayout {
+            if root.narrow: HorizontalLayout {
+                padding: 8px; spacing: 8px;
+                Dropdown {
+                    horizontal-stretch: 1;
+                    options: root.categories;
+                    value: root.categories[root.category];
+                    label: "Settings category";
+                    selected(i, c) => { root.go(i); }
+                }
+                TextField {
+                    horizontal-stretch: 1;
+                    text <=> root.search;
+                    placeholder: "Search";
+                    label: "Search settings";
+                    edited(t) => { root.refresh(root.category, t, root.advanced); }
+                }
+            }
+            Rectangle {
+                height: 56px; background: Theme.bg-a3;
+                HorizontalLayout {
+                    padding-left: 24px; padding-right: 12px; spacing: 10px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.search != "" ? "Results for “" + root.search + "”" : root.categories[root.category] == "About" ? "About Moon Player" : root.categories[root.category] + " Settings";
+                        color: Theme.fg-1; font-size: Metrics.font-lg; vertical-alignment: center;
+                    }
+                    VerticalLayout { alignment: center;
+                        Rectangle {
+                            width: 32px; height: 32px; border-radius: Metrics.radius-sm;
+                            background: xta.has-hover ? Theme.bg-a1 : transparent;
+                            Icon { source: @image-url("../assets/icons/close.svg"); width: 18px; height: 18px; }
+                            xta := TouchArea { accessible-role: button; accessible-label: "Close settings"; mouse-cursor: pointer; clicked => { root.close(); } }
+                        } }
+                }
+            }
+            property <bool> about: root.search == "" && root.categories[root.category] == "About";
+            if about: ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout { padding-left: 24px; padding-right: 24px; padding-bottom: 24px; AboutPage { } }
+            }
+            if !about: ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start; padding-left: 24px; padding-right: 24px; padding-bottom: 24px;
+                    if root.rows.length == 0: EmptyState {
+                        icon: "search"; title: "No matching settings";
+                        sentence: "Try a different search, or browse a category in the sidebar.";
+                    }
+                    for r in root.rows: Row {
+                        setting: r; advanced: root.advanced;
+                        changed(id, v) => { root.changed(id, v); }
+                        advanced-toggled(e) => { root.advanced = e; root.refresh(root.category, root.search, e); }
+                    }
+                }
+            }
+            if root.status != "": Text { height: 24px; horizontal-alignment: center; text: root.status; color: Theme.fg-a3; font-size: Metrics.font-sm; }
+        }
+    }
+}

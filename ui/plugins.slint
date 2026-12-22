@@ -1,0 +1,8 @@
+// UI of the built-in plugins (src/plugins). Split into ui/plugins/*; this file
+// re-exports the public types and components so existing `from "plugins.slint"`
+// imports keep working.
+export { SkipButton } from "plugins/skip.slint";
+export { LyricsView, KaraokeView, LyricsSearchDialog, LyricsState, KWord, LyricsHit } from "plugins/lyrics.slint";
+export { SubtitleDialog, SubHit } from "plugins/subtitles.slint";
+export { MusicBody, NowPlayingCard, FmRow, MdFilter } from "plugins/music.slint";
+export { TagReviewDialog, TagFile, TagField, TagCover, TagResult } from "plugins/tagger.slint";

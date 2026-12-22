@@ -1,0 +1,53 @@
+// Library: home sections, the browsed folder / view (path, crumbs, sort, grid), search and scan state, and its actions.
+import { LibItem, HomeLine } from "../library.slint";
+import { Item } from "../core/types.slint";
+export global Library {
+    in-out property <[LibItem]> items;
+    in-out property <[LibItem]> continue;
+    in-out property <[LibItem]> recent;
+    in-out property <[LibItem]> pinned;
+    in-out property <[LibItem]> listen;
+    in-out property <[LibItem]> folders;
+    in-out property <[LibItem]> lists;
+    in-out property <[LibItem]> artists;
+    // Home widgets (src/homeview.rs) and smart playlists for "Your Mixes".
+    in-out property <[HomeLine]> home;
+    in-out property <[LibItem]> mixes;
+    in-out property <bool> home-edit;
+    // Library search field open (Ctrl+F / the Search icon); `search-focus` is bumped to refocus it.
+    in-out property <bool> search-open;
+    in-out property <int> search-focus;
+    callback home-action(string, string, string);
+    callback home-narrow(bool);
+    in-out property <bool> can-back;
+    in-out property <bool> can-forward;
+    in-out property <bool> full;
+    in-out property <string> nav: "home";
+    // The page is a smart playlist or a "Similar to" list (#87).
+    in-out property <bool> smart;
+    in-out property <[string]> crumb-keys;
+    in-out property <[string]> crumb-labels;
+    in-out property <string> sort: "name";
+    in-out property <bool> grid: true;
+    in-out property <int> count;
+    in-out property <bool> scanning;
+    in-out property <string> query;
+    in-out property <bool> ytdlp;
+    in-out property <[Item]> recent-files;
+    callback history(bool);
+    callback add-folder();
+    callback create-playlist();
+    callback refresh();
+    callback rescan();
+    callback navigate(string);
+    callback search(string);
+    callback set-sort(string);
+    callback set-grid(bool);
+    callback open(string, string);
+    callback menu(string, string, string);
+    callback open-recent(string);
+    callback clear-recent();
+    callback open-folder();
+    // The browsed list shows items lo..hi (thumbnails load and unload with the view).
+    callback thumb-window(int, int);
+}
