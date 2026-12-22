@@ -286,10 +286,17 @@ pub(crate) fn all_rows(c: &Config, devices: &[String]) -> Vec<(SettingRow, bool)
     let wayland = crate::winstate::wayland();
 
     // ---------- General ----------
-    r.cat("General")
-        .header("Language")
-        .choice("general.language", "Interface language", "Language of menus and dialogs. Only English is available for now.", &schema::get(c, "general.language"), &["English"])
-        .header("Startup")
+    r.cat("General").header("Language").choice(
+        "general.language",
+        "Interface language",
+        "Language of menus and dialogs. Only English is available for now.",
+        &schema::get(c, "general.language"),
+        &["English"],
+    );
+    if cfg!(windows) {
+        r.header("Default player").action("general.default_player", "Default player", "Open videos and music with Moon Player by default. Windows shows its settings page for it: choose Set default there, or single file types.", "Choose…");
+    }
+    r.header("Startup")
         .action("interface.onboarding", "Welcome tour", "Show the first-run introduction again.", "Show")
         .toggle("general.check_updates", "Check for updates automatically", "Ask GitHub for a newer Moon Player release when Moon Player starts. Nothing else is sent. Settings → About can also check now.", c.general.check_updates)
         .header("Diagnostics")

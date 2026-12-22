@@ -11,6 +11,7 @@ The first Moon Player, based on Vivi 0.16.9.
 - **The Moon look**: the *Moon night* (default) and *Moon day* themes, rounder shapes, the violet accent and Moon accent colours. *OLED* and *System* are still there.
 - **Moon backgrounds** behind Home and the library in the night theme: Moon night, Crescent, Horizon, Starry sky or none, with a visibility slider (Settings → Interface → Appearance).
 - The Moon Player name and icon. Settings and library live in their own folders, so Vivi can be installed next to it.
+- **Default player**: Moon Player is in Windows' default apps and in "Open with" for its video and music files. The installer and Settings → General → Default player open the Windows page where you choose it.
 - Updates come from this repository's releases; *Download* gets the installer.
 
 ### Removed

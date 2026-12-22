@@ -406,6 +406,12 @@ pub fn setup(app: &AppWindow, player: &Rc<Player>, cfg: AppState, log: bool) {
                                 .invoke_select_profile("".into());
                             return;
                         }
+                        "general.default_player" => {
+                            if let Err(e) = crate::assoc::choose() {
+                                eprintln!("vivi: default player: {e}");
+                            }
+                            return;
+                        }
                         "interface.onboarding" => {
                             a.global::<crate::Overlays>().set_settings_open(false);
                             a.global::<crate::Settings>().set_onboarding_step(0);

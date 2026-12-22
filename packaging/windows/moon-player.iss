@@ -65,6 +65,8 @@ WizardStyle=modern
 ; Close a running Moon Player (Restart Manager) before files are replaced or removed.
 CloseApplications=yes
 RestartApplications=no
+; Explorer reads the file types again.
+ChangesAssociations=yes
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -82,4 +84,12 @@ Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\moon-pla
 Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\moon-player.exe"; ValueType: string; ValueName: "Path"; ValueData: "{app}"
 
 [Run]
+; Default apps and "Open with": the list of file types is in src/assoc.rs.
+Filename: "{app}\moon-player.exe"; Parameters: "--register-player"; Flags: runhidden; Check: not IsAdminInstallMode
+Filename: "{app}\moon-player.exe"; Parameters: "--register-player-all-users"; Flags: runhidden; Check: IsAdminInstallMode
+Filename: "{app}\moon-player.exe"; Parameters: "--default-player"; Description: "Make Moon Player the default player (opens the Windows settings)"; Flags: nowait postinstall skipifsilent unchecked
 Filename: "{app}\moon-player.exe"; Description: "{cm:LaunchProgram,Moon Player}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{app}\moon-player.exe"; Parameters: "--unregister-player"; Flags: runhidden; RunOnceId: "types"; Check: not IsAdminInstallMode
+Filename: "{app}\moon-player.exe"; Parameters: "--unregister-player-all-users"; Flags: runhidden; RunOnceId: "types-all"; Check: IsAdminInstallMode
