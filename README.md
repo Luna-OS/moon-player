@@ -31,6 +31,9 @@ needs the Microsoft Visual C++ runtime.
 The files are not signed, so Windows may show "Windows protected your PC". *More info → Run anyway* starts
 the installer; `SHA256SUMS` in the release lets you check the download first.
 
+**As the default player:** tick the box at the end of the installer or go to *Settings → General → Default
+player*. Windows opens its own settings page; choose *Set default* there. Apps cannot set this themselves.
+
 Settings and library live in Moon Player's own folders. Vivi can stay installed next to it.
 
 ## Build

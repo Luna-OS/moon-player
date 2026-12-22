@@ -11,6 +11,9 @@ vivi://plugin/ID opens that plugin in Settings > Extensions > Browse.
 Options:
   -h, --help       Print this help and exit
   -V, --version    Print the version and exit
+  --default-player Open the Windows settings to make Moon Player the default player
+  --register-player, --unregister-player
+                   Add Moon Player to Windows' default apps, or remove it
   --               Treat every following argument as a file, even if it starts with -
 
 Environment:
@@ -37,6 +40,8 @@ pub(crate) fn version() -> String {
 pub(crate) enum Cli {
     Version,
     Help,
+    /// Windows file types (`--default-player` and so on).
+    Player(crate::assoc::Task),
     Run {
         /// Files and URLs, in order.
         files: Vec<String>,
@@ -54,6 +59,9 @@ pub(crate) fn parse(args: impl IntoIterator<Item = String>) -> Cli {
         if only_files {
             files.push(a);
             continue;
+        }
+        if let Some(task) = crate::assoc::Task::from_arg(&a) {
+            return Cli::Player(task);
         }
         match a.as_str() {
             "-V" | "--version" => return Cli::Version,
@@ -86,6 +94,10 @@ mod tests {
         assert_eq!(p(&["a.mkv", "-V"]), Cli::Version);
         assert_eq!(p(&["-h"]), Cli::Help);
         assert_eq!(p(&["--help", "--version"]), Cli::Help);
+        assert_eq!(
+            p(&["--default-player"]),
+            Cli::Player(crate::assoc::Task::Choose)
+        );
         let Cli::Run {
             files,
             links,

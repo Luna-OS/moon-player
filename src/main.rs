@@ -2,6 +2,7 @@
 mod abloop;
 mod about;
 mod app;
+mod assoc;
 mod bookmarks;
 mod config;
 mod desktop;
@@ -91,6 +92,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         app::cli::Cli::Help => {
             print!("{}", app::cli::USAGE);
             return Ok(());
+        }
+        app::cli::Cli::Player(task) => {
+            std::process::exit(if assoc::run(task) { 0 } else { 1 });
         }
         app::cli::Cli::Run {
             files,
