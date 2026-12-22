@@ -1,0 +1,54 @@
+// Transport state of the current media: title, play/pause, time, volume,
+// repeat/shuffle, A-B loop and seekbar extras (chapters, waveform, range).
+export global Playback {
+    in-out property <string> media-title: "";
+    // Artist · album of the playing track (src/nowplaying.rs); "" when the file has no tags.
+    in-out property <string> media-sub: "";
+    in-out property <bool> playing: false;
+    in-out property <float> position: 0;
+    in-out property <float> duration: 0;
+    in-out property <float> volume: 100;
+    in-out property <bool> muted: false;
+    in-out property <bool> has-media: false;
+    // No OpenGL (Slint software renderer): mpv renders frames into memory (src/render/sw.rs)
+    // and they are shown as this image under the UI.
+    in-out property <bool> sw-video: false;
+    in-out property <image> sw-frame;
+    in-out property <float> volume-max: 150;
+    in-out property <bool> repeat-on;
+    in-out property <bool> shuffle-on;
+    in-out property <string> ab-state: "Off";
+    in-out property <float> ab-a: -1;
+    in-out property <float> ab-b: -1;
+    in-out property <float> range-a: -1;
+    in-out property <float> range-b: -1;
+    in-out property <string> range-label;
+    in-out property <[float]> chapter-starts;
+    in-out property <[float]> wave-peaks;
+    in-out property <string> wave-path;
+    in-out property <[image]> preview-frames;
+    // Frames from the Chapter Thumbnails package cache (src/preview.rs), evenly spaced.
+    // The pointer went over a seek bar: src/preview.rs tells the package (first hover per
+    // file, `vivi-preview-wanted`) or offers to install it.
+    callback preview-wanted();
+    callback bar-action(string);
+    callback toggle-play();
+    callback open-file();
+    callback seek(float);
+    callback volume-changed(float);
+    callback toggle-mute();
+    callback toggle-fullscreen();
+    // A mouse button on the video ("click", "double-click", "middle", "back", "forward")
+    // and a wheel turn (delta-y in px; true when it did something), see mouse.rs.
+    callback mouse(string);
+    callback wheel(float) -> bool;
+    callback prev();
+    callback next();
+    callback stop();
+    callback toggle-record();
+    callback set-ab(float, float);
+    callback toggle-mini();
+    callback toggle-mini-queue();
+    callback queue-sort();
+    callback open-url(string);
+}

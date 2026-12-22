@@ -1,0 +1,570 @@
+// Vivi player UI. Layout & tokens follow the Figma "Player" frame:
+// topbar 40px #191919 (pad 6, gap 10, title Inter 14 #8F8F8F centered),
+// Controls 54px #191919 @93% (pad 20/11, gap 20), radii 4/6.
+// Shell: this file is the window and wires chrome / overlays imported from
+// ui/chrome/* and ui/overlays/*. Plugin surfaces live in ui/plugins/*.
+
+import { Theme, Metrics } from "core/theme.slint";
+import { SidePanel, Item } from "panel.slint";
+import { SettingRow } from "settings.slint";
+import { LibraryView, LibItem } from "library.slint";
+import { FxState } from "filters.slint";
+import { VizView, VizDropdown } from "viz.slint";
+import { SkipButton, LyricsView, NowPlayingCard, KaraokeView, LyricsState } from "plugins.slint";
+import { BarStyle, BarMetrics, Bars, PanelTab, Overlay, TagStatus } from "core/types.slint";
+import { Overlays } from "state/overlays.slint";
+import { Playback } from "state/playback.slint";
+import { Panel } from "state/panel.slint";
+import { Dialogs } from "state/dialogs.slint";
+import { Menus } from "state/menus.slint";
+import { Library } from "state/library.slint";
+import { Settings } from "state/settings.slint";
+import { Customize } from "state/customize.slint";
+import { Icons } from "core/icons.slint";
+import { Downloads } from "state/downloads.slint";
+import { Lyrics } from "state/lyrics.slint";
+import { Subtitles } from "state/subtitles.slint";
+import { MusicDialogState, MdCaps } from "state/music-dialog.slint";
+import { TagReview } from "state/tag-review.slint";
+import { NowPlaying } from "state/now-playing.slint";
+import { Streams, StreamCard, StreamService } from "state/streams.slint";
+import { NowActions } from "streams.slint";
+import { Notices } from "state/notices.slint";
+import { Viz } from "state/viz.slint";
+import { SkipIntro } from "state/skip-intro.slint";
+import { Extensions } from "state/extensions.slint";
+import { Palette } from "state/palette.slint";
+import { Drawer } from "state/drawer.slint";
+import { Status, Indicator } from "state/status.slint";
+import { Bookmarks, BookmarkRow } from "state/bookmarks.slint";
+import { SideDrawer } from "drawer.slint";
+import { AutoHide } from "state/autohide.slint";
+import { TopBar } from "chrome/top-bar.slint";
+import { BottomBar } from "chrome/bottom-bar.slint";
+import { MiniPlayer } from "chrome/miniplayer.slint";
+import { OverflowRow } from "chrome/bar-item.slint";
+import { LoadingOverlay, StreamErrorBanner, HintToast } from "overlays/notices.slint";
+import { OverlayDialogs } from "overlays/dialogs.slint";
+export { MenuItem } from "menu.slint";
+export { About } from "about.slint";
+export { LiveRow } from "core/rows.slint";
+export { Item, SettingRow, Theme, LibItem, FxState, LyricsState, BarStyle, PanelTab, Overlay, TagStatus, Overlays, Playback, Panel, Dialogs, Menus, Library, Settings, Customize, Lyrics, Subtitles, MusicDialogState, MdCaps, TagReview, NowPlaying, Streams, StreamCard, StreamService, Notices, Viz, SkipIntro, Extensions, Palette, Drawer, Downloads, Status, Indicator, Bookmarks, BookmarkRow, AutoHide }
+
+export component AppWindow inherits Window {
+    icon: @image-url("../packaging/vivi.svg");
+    title: Playback.has-media ? Playback.media-title + " — Vivi" : "Vivi";
+    preferred-width: 1280px;
+    preferred-height: 720px;
+    // Main window minimum; the miniplayer goes down to 280x160.
+    min-width: root.mini ? 280px : 480px;
+    min-height: root.mini ? 160px : 320px;
+    // Transparent only while playing (mpv underlay shows through); opaque otherwise.
+    background: Playback.has-media ? transparent : Theme.bg-b1;
+    default-font-family: "Inter";
+    default-font-size: Metrics.font-base;
+
+    in property <bool> fullscreen: false;
+    // Driven from Rust: false after ~2s of mouse inactivity during playback.
+    in property <bool> controls-visible: true;
+
+    callback activity();
+    // The pointer moved over the video (src/app/wiring/autohide.rs decides if that wakes
+    // hidden controls: any movement, more than a nudge, or near an edge).
+    callback pointer-moved(length, length);
+    // A key was pressed; whether it shows hidden controls depends on Settings → Auto-hide.
+    callback key-activity(string, bool, bool, bool);
+    // text, shift, ctrl, alt; unhandled keys are forwarded to mpv scripts.
+    callback key(string, bool, bool, bool) -> bool;
+    // Music visualizer (src/viz): shown for audio-only media; mode 0 = Disabled.
+    // Plugins (src/plugins). Fields of `plugin-command` args are joined with U+001F.
+    callback plugin-command(string, string, string);
+    // Top-bar close button: the same as closing the window (tray or quit, src/tray.rs).
+    callback close-window();
+    // Plain (unsynced) lyrics, e.g. radio: a scrollable block without highlight.
+    // Full-screen karaoke view and manual search (Lyrics plugin).
+    out property <length> karaoke-big: clamp(root.width / 22, 30px, 64px);
+    // Characters per karaoke row, for wrapping the word-timed current line; counted at the
+    // smallest size the view shrinks a line to (0.55 × big), so a line only wraps when it
+    // cannot fit one row even then.
+    out property <int> karaoke-cols: max(10, floor((root.width - 2 * max(40px, root.width * 0.08)) / (root.karaoke-big * 0.55 * 0.6)));
+    // Network stream loading overlay (core, see loading.rs).
+    // Now-playing card for audio-only network streams (Network Streams plugin).
+    // "Add subtitles": the search dialog when the Subtitle Search plugin is on, else its
+    // From Computer half (core, #84).
+    public function add-subs() {
+        if (Subtitles.plugin) { Overlays.subs-open = true; root.plugin-command("subtitle-search", "open", ""); }
+        else { Subtitles.open-local(); }
+    }
+
+    // Side panel
+    // The overlay Esc closes (top-most open one); same conditions as each overlay's `if` below.
+    out property <Overlay> top-overlay:
+        Menus.menu-kind != "" ? Overlay.menu
+        : Overlays.palette-open ? Overlay.palette
+        : Overlays.shortcuts-open ? Overlay.shortcuts
+        : Overlays.info-open ? Overlay.info
+        : Overlays.onboarding-open ? Overlay.onboarding
+        : Overlays.customize-open ? Overlay.customize
+        : Overlays.tr-open ? Overlay.tag-review
+        : Overlays.ls-open ? Overlay.lyrics-search
+        : Overlays.confirm-open ? Overlay.confirm
+        : Overlays.md-open && !MusicDialogState.page ? Overlay.music-dialog
+        : Overlays.subs-open ? Overlay.subtitles
+        : Overlays.qr-open ? Overlay.qr
+        : Overlays.extensions-open ? Overlay.extensions
+        : Overlays.settings-open ? Overlay.settings
+        : Overlays.new-playlist-open ? Overlay.new-playlist
+        : Overlays.network-open ? Overlay.network
+        : Overlays.drawer-open && Playback.has-media && !root.mini && root.show-ui ? Overlay.drawer
+        : Overlays.panel-open && Playback.has-media && !root.mini ? Overlay.side-panel
+        : Library.search-open && (!Playback.has-media || Overlays.library-open) && Streams.view == "" ? Overlay.library-search
+        : Overlays.library-open && Playback.has-media ? Overlay.library
+        : Overlays.karaoke-open && Playback.has-media && !root.mini && !Overlays.library-open ? Overlay.karaoke
+        : Overlay.none;
+    // Only the resume message (this text) offers "Start over"; other toasts just have OK.
+
+    // Side-panel slider values (synced from mpv so presets/defaults show up)
+
+    // Toolbar (bottom bar) and customization
+    // Cumulative ~32 px slots of foldable items (-1 = always shown) and their total.
+    pure function is-core(id: string) -> bool {
+        return id == "prev" || id == "play" || id == "next" || id == "time" || id == "seek" || id == "duration" || id == "spacer" || id == "back10" || id == "fwd10";
+    }
+    public function bar-act(id: string) {
+        if (id == "queue") { root.open-panel(PanelTab.queue); }
+        else if (id == "subtitles") { root.open-panel(PanelTab.subtitles); }
+        else if (id == "audio") { root.open-panel(PanelTab.audio); }
+        else if (id == "video") { root.open-panel(PanelTab.video); }
+        else if (id == "speed") { root.open-panel(PanelTab.playback); }
+        else if (id == "chapters") { root.open-panel(PanelTab.chapters); Panel.chapters-refresh(); }
+        else if (id == "mute") { Playback.toggle-mute(); }
+        else if (id == "fullscreen") { Playback.toggle-fullscreen(); }
+        else if (id == "bookmark") { Bookmarks.add(); }
+        else if (id == "settings") { Overlays.settings-open = true; Settings.refresh(Settings.category, "", false); }
+        else { Playback.bar-action(id); }
+    }
+    // Responsive bottom bar: how many items fit on each side of the play controls.
+    // Items are ~40px wide; the left side also holds the time display. The rest go to "⋯".
+    // Foldable slots that fit beside the transport, times and a 200 px seekbar.
+    property <int> bar-fit: max(0, floor((root.width - root.bar.reserve) / root.bar.slot));
+    property <bool> bar-has-volume: root.width >= root.bar.volume-min-window;
+    function bar-active(id: string) -> bool {
+        return (id == "queue" && Overlays.panel-open && Panel.tab == PanelTab.queue)
+            || (id == "subtitles" && Overlays.panel-open && Panel.tab == PanelTab.subtitles)
+            || (id == "audio" && Overlays.panel-open && Panel.tab == PanelTab.audio)
+            || (id == "video" && Overlays.panel-open && Panel.tab == PanelTab.video)
+            || (id == "speed" && Overlays.panel-open && Panel.tab == PanelTab.playback)
+            || (id == "chapters" && Overlays.panel-open && Panel.tab == PanelTab.chapters)
+            || (id == "repeat" && Playback.repeat-on) || (id == "shuffle" && Playback.shuffle-on)
+            || (id == "settings" && Overlays.settings-open);
+    }
+
+    // Library
+    // QR dialog of a plugin (vivi-qr).
+    // Library as the full home screen (vs. the 427 px sidebar while playing).
+    // Properties & Metadata dialog
+    // "Hide UI" from the main menu (Ctrl+\): bars stay hidden until toggled back.
+    in-out property <bool> ui-hidden;
+    // Menus (built in src/menus.rs): main right-click menu, library context menus,
+    // sort and view options. menu-kind "" = closed.
+    // Miniplayer: compact always-on-top window (391x339, 391x690 with the queue).
+    in-out property <bool> mini;
+    in-out property <bool> mini-queue;
+    // Miniplayer layout: queue shown only when there is room; "tiny" = video-only.
+    property <bool> mini-q-shown: root.mini && root.mini-queue && root.height >= 420px;
+    // Figma miniplayer: queue on top, the video, then a 52px info strip (not in the tiny variant).
+    property <length> mini-q-h: root.mini-q-shown ? min(351px, root.height - 212px) : 0px;
+    property <bool> mini-tiny: root.width < 320px || root.height - root.mini-q-h < 200px;
+    property <length> mini-strip-h: root.mini && !root.mini-tiny ? 52px : 0px;
+    property <length> mini-video-y: root.mini-q-h;
+    property <length> mini-video-h: root.height - root.mini-q-h - root.mini-strip-h;
+    property <float> mini-margin: root.mini ? root.mini-q-h / root.height : 0;
+    property <float> mini-margin-b: root.mini ? root.mini-strip-h / root.height : 0;
+    changed mini-margin-b => { Panel.set-prop("video-margin-ratio-bottom", root.mini-margin-b); }
+    in property <string> mini-folder;
+    in property <string> mini-sub;
+    in property <string> mini-q-meta;
+    in property <[string]> queue-durations;
+    property <int> mini-q-sel: -1;
+    changed mini-margin => { Panel.set-prop("video-margin-ratio-top", root.mini-margin); }
+
+    // Onboarding
+
+    // Settings
+    // "?" overlay; rows come from the keymap (src/keymap.rs).
+    // Plugin range on the seekbar (`script-message vivi-range <a> <b> [label]`), e.g. Cut & Export In/Out.
+    property <BarMetrics> bar: Bars.metrics(Customize.bar-style);
+    property <bool> bar-classic: root.bar.classic;
+    out property <length> bar-h: root.bar.height;
+    function open-panel(t: PanelTab) {
+        if (Overlays.panel-open && Panel.tab == t) { Overlays.panel-open = false; }
+        else { Panel.tab = t; Overlays.panel-open = true; }
+    }
+
+    pure function fmt(t: float) -> string {
+        if (t < 0) { return "00:00"; }
+        let h = floor(t / 3600);
+        let m = floor(mod(t, 3600) / 60);
+        let s = floor(mod(t, 60));
+        (h > 0 ? h + ":" : "") + (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s
+    }
+    // The pointer is over the top or bottom bar (keeps them shown when Auto-hide says so).
+    property <bool> top-hover;
+    property <bool> bottom-hover;
+    // A bar resets its flag when it is created again, so one removed while hovered
+    // (Ctrl+\, the miniplayer) cannot keep the controls up.
+    property <bool> bar-hover: !root.mini && (root.top-hover || root.bottom-hover);
+    property <bool> show-ui: (!Playback.has-media || root.controls-visible || Overlays.settings-open || Overlays.customize-open
+        || (AutoHide.keep-panel && (Overlays.panel-open || Overlays.library-open || Overlays.drawer-open || Menus.menu-kind != ""))
+        || (AutoHide.keep-hover && root.bar-hover))
+        && !(root.ui-hidden && Playback.has-media);
+    // Settings → Interface → Auto-hide (#98): which bars hide, and how they animate. The
+    // `-k` values animate from 0 (hidden) to 1 (shown); `-v` is what the bars draw with
+    // (the plain 0 / 1 while Animation is Instant, as before).
+    property <bool> chrome-off: root.ui-hidden && Playback.has-media;
+    property <bool> top-on: !root.mini && (root.show-ui || topbar.strip-hover || (!AutoHide.top && !root.chrome-off));
+    property <bool> bottom-on: !root.mini && Playback.has-media && (root.show-ui || (!AutoHide.bottom && !root.chrome-off));
+    property <float> top-k: root.top-on ? 1 : 0;
+    animate top-k { duration: 180ms; easing: ease-out; }
+    property <float> bottom-k: root.bottom-on ? 1 : 0;
+    animate bottom-k { duration: 180ms; easing: ease-out; }
+    property <float> top-v: AutoHide.anim == 0 ? (root.top-on ? 1 : 0) : root.top-k;
+    property <float> bottom-v: AutoHide.anim == 0 ? (root.bottom-on ? 1 : 0) : root.bottom-k;
+
+    // Rust moves focus back to the player after Esc closed an overlay.
+    public function focus-main() { fs.focus(); }
+    property <bool> dialog-open: Overlays.settings-open || Overlays.extensions-open || Overlays.palette-open || Overlays.customize-open || Overlays.network-open
+        || Overlays.new-playlist-open || Overlays.subs-open || (Overlays.md-open && !MusicDialogState.page) || Overlays.ls-open
+        || Overlays.tr-open || Overlays.onboarding-open || Overlays.qr-open || Overlays.confirm-open || Overlays.info-open
+        || Overlays.shortcuts-open;
+
+    // Esc reaches the keymap even while a text field inside a dialog has focus: this
+    // scope wraps every element below and sees Esc before the focused item does.
+    keys := FocusScope {
+    width: 100%; height: 100%;
+    focus-on-click: false; focus-on-tab-navigation: false;
+    capture-key-pressed(e) => {
+        if (e.text == Key.Escape) {
+            root.key-activity(e.text, e.modifiers.shift, e.modifiers.control, e.modifiers.alt);
+            if (root.key(e.text, e.modifiers.shift, e.modifiers.control, e.modifiers.alt)) { return accept; }
+        }
+        reject
+    }
+
+    fs := FocusScope {
+        key-pressed(e) => {
+            root.key-activity(e.text, e.modifiers.shift, e.modifiers.control, e.modifiers.alt);
+            if (root.key(e.text, e.modifiers.shift, e.modifiers.control, e.modifiers.alt)) { return accept; }
+            // Tab moves focus only inside an open dialog, or to the lines of live-stream
+            // lyrics (to sync them with Enter).
+            if (e.text == Key.Tab || e.text == Key.Backtab) { return root.dialog-open || (Lyrics.live && Lyrics.lines.length > 0) ? reject : accept; }
+            reject
+        }
+    }
+    init => { fs.focus(); }
+
+    // Video frame drawn by mpv's software renderer (no OpenGL); with OpenGL mpv draws
+    // directly under the transparent window instead.
+    if Playback.sw-video && Playback.has-media: Image {
+        width: 100%; height: 100%;
+        source: Playback.sw-frame;
+        image-fit: fill;
+    }
+
+    // Whole-window activity tracker (mouse moves reset the auto-hide timer).
+    main-ta := TouchArea {
+        mouse-cursor: root.show-ui || !AutoHide.cursor ? MouseCursor.default : MouseCursor.none;
+        changed mouse-x => { root.pointer-moved(self.mouse-x, self.mouse-y); }
+        changed mouse-y => { root.pointer-moved(self.mouse-x, self.mouse-y); }
+        // Buttons and the wheel do what Settings → Controls → Mouse says (mouse.rs); by
+        // default click plays / pauses and double-click toggles fullscreen.
+        clicked => { fs.focus(); Playback.mouse("click"); }
+        double-clicked => { Playback.mouse("double-click"); }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down && Playback.has-media) {
+                Menus.menu-request("main", self.mouse-x, self.mouse-y, "");
+            }
+            if (e.kind == PointerEventKind.down) {
+                if (e.button == PointerEventButton.middle) { Playback.mouse("middle"); }
+                if (e.button == PointerEventButton.back) { Playback.mouse("back"); }
+                if (e.button == PointerEventButton.forward) { Playback.mouse("forward"); }
+            }
+        }
+        scroll-event(e) => {
+            root.activity();
+            Playback.wheel(e.delta-y / 1px) ? EventResult.accept : EventResult.reject
+        }
+    }
+
+    // ---------- Music visualizer (audio-only media) ----------
+    if Playback.has-media && Viz.audio && Viz.mode > 0: VizView {
+        frame: Viz.frame; note: Viz.note;
+        cover: Viz.cover; has-cover: Viz.has-cover; cover-size: Viz.cover-size;
+        wake => { Viz.wake(); }
+    }
+
+    // ---------- Now playing card (audio-only network streams) ----------
+    if Playback.has-media && NowPlaying.show && !root.mini: NowPlayingCard {
+        // Centred in the space right of the docked library while that is shown.
+        property <length> left: Overlays.library-open && !Library.full && root.show-ui ? min(427px, root.width) : 0px;
+        x: self.left + (root.width - self.left - self.width) / 2;
+        y: Viz.audio && Viz.mode > 0 ? 64px : (root.height - self.height) / 2;
+        width: min(460px, root.width - self.left - 48px);
+        station: NowPlaying.station; track: NowPlaying.track; info: NowPlaying.info;
+        logo: NowPlaying.logo; has-logo: NowPlaying.has-logo; music: NowPlaying.music;
+        NowActions { x: parent.width - self.preferred-width - 12px; y: 12px; width: self.preferred-width; height: 28px; size: 28px; }
+    }
+
+    // ---------- Lyrics overlay (Lyrics plugin) ----------
+    if Playback.has-media && Lyrics.display == "Text" && Lyrics.lines.length > 0 && !Overlays.library-open && !root.mini && !Overlays.karaoke-open: LyricsView {
+        x: 40px; width: root.width - 80px;
+        y: Viz.audio && Viz.mode > 0 ? (root.height - self.height) / 2 + 40px : root.height - root.bar-h - self.height - 60px;
+        lines: Lyrics.lines; index: Lyrics.index; size: Lyrics.size * 1px; plain: Lyrics.plain;
+        backdrop: !(Viz.audio && Viz.mode > 0);
+        live: Lyrics.live; seekable: Lyrics.seekable; cmd(n, a) => { root.plugin-command("lyrics", n, a); fs.focus(); } activity => { root.activity(); } chrome: root.show-ui;
+    }
+
+    // ---------- Full-screen karaoke (Lyrics plugin; L or side panel) ----------
+    if Playback.has-media && Overlays.karaoke-open && !Overlays.library-open && !root.mini: KaraokeView {
+        width: root.width; height: root.height;
+        lines: Lyrics.lines; index: Lyrics.index; plain: Lyrics.plain; live: Lyrics.live; seekable: Lyrics.seekable;
+        words: Lyrics.words; rows: Lyrics.rows; big: root.karaoke-big;
+        chrome: root.show-ui; activity => { root.activity(); }
+        title: Lyrics.title; artist: Lyrics.artist; source: Lyrics.source;
+        state: Lyrics.state; offset-s: Lyrics.offset;
+        offset: Lyrics.offset-label; can-save-lrc: Lyrics.can-save-lrc; can-embed: Lyrics.can-embed; manual: Lyrics.manual;
+        cmd(n, a) => { root.plugin-command("lyrics", n, a); fs.focus(); }
+    }
+
+    // ---------- Library (home screen when idle; overlay via the Home button) ----------
+    if !Playback.has-media || Overlays.library-open: LibraryView {
+        property <bool> docked: Playback.has-media && !Library.full;
+        // The docked library hides with the other controls during playback.
+        visible: !self.docked || root.show-ui;
+        sidebar: self.docked;
+        x: 0; y: 40px;
+        width: self.docked ? min(427px, root.width) : root.width;
+        // Idle: only the 40px title bar. While playing, also keep clear of the bottom bar
+        // (docked sidebar and full-screen library both sit above it).
+        height: root.height - 40px - (Playback.has-media ? root.bar-h : 0px);
+        items: Library.items; continue-items: Library.continue; recent-items: Library.recent; pinned-items: Library.pinned;
+        listen-items: Library.listen; folder-items: Library.folders; list-items: Library.lists; artist-items: Library.artists;
+        nav: Library.nav; smart: Library.smart; crumb-keys: Library.crumb-keys; crumb-labels: Library.crumb-labels;
+        sort: Library.sort; grid: Library.grid; count: Library.count; scanning: Library.scanning; has-media: Playback.has-media;
+        can-back: Library.can-back; can-forward: Library.can-forward;
+        query <=> Library.query;
+        searching <=> Library.search-open;
+        search-focus: Library.search-focus;
+        navigate(k) => { Library.query = ""; Library.navigate(k); }
+        history(f) => { Library.query = ""; Library.history(f); }
+        search(q) => { Library.search(q); }
+        open(k, kind) => { Library.open(k, kind); }
+        menu-request(kind, x, y, c) => { Menus.menu-request(kind, x, y, c); }
+        open-file() => { Playback.open-file(); }
+        open-network() => { Streams.open-page("streams:url"); }
+        plugin-command(o, n, a) => { root.plugin-command(o, n, a); }
+        sources: Extensions.sources;
+        open-source(id) => { Extensions.run(id, "::source"); }
+        widgets: Extensions.widgets;
+        run-widget(id, cmd) => { Extensions.run(id, cmd); }
+        home-lines: Library.home; mix-items: Library.mixes; home-edit: Library.home-edit;
+        home-action(a, id, v) => { Library.home-action(a, id, v); }
+        home-narrow(n) => { Library.home-narrow(n); }
+        open-extensions() => { Extensions.select(Extensions.tab, false); }
+        add-folders() => { Settings.category = 11; Overlays.settings-open = true; Settings.refresh(11, "", false); }
+        create-playlist() => { Library.create-playlist(); }
+        clear-recent() => { Library.clear-recent(); }
+        thumb-window(lo, hi) => { Library.thumb-window(lo, hi); }
+        forget-recent(it) => { Library.menu(it.recent-key, it.kind, "forget-recent"); }
+        popout() => {
+            if (Playback.has-media) { Library.full = !Library.full; } else { Playback.open-file(); }
+        }
+    }
+
+    // ---------- Top bar (title) ----------
+    topbar := TopBar {
+        // Slint 1.18 centers elements that omit x/y; without this the 40px title
+        // bar sits in the middle of the window and covers library empty-state buttons.
+        x: 0; y: 0;
+        width: 100%; height: 40px;
+        reveal: root.top-v;
+        fullscreen: root.fullscreen;
+        close-window => { root.close-window(); }
+        activity => { root.activity(); }
+        hovered(h) => { root.top-hover = h; }
+    }
+
+    if !root.mini && Playback.has-media && Viz.audio && !Overlays.library-open && !Overlays.karaoke-open && (root.show-ui || topbar.strip-hover): VizDropdown {
+        x: 12px; y: 50px;
+        modes: Viz.modes; mode: Viz.mode;
+        box-width: 180px;
+        max-popup: root.height - 50px - 36px - root.bar-h - 12px;
+        select(i) => { Viz.select(i); }
+    }
+    if !root.mini && Playback.has-media && Viz.audio && Viz.styles.length > 0 && !Overlays.library-open && !Overlays.karaoke-open && (root.show-ui || topbar.strip-hover): VizDropdown {
+        x: 200px; y: 50px;
+        modes: Viz.styles; mode: Viz.style;
+        box-width: 140px; show-icons: false; accessible-name: "Style";
+        max-popup: root.height - 50px - 36px - root.bar-h - 12px;
+        select(i) => { Viz.select-style(i); }
+    }
+
+    // ---------- Plugin side drawer (src/drawer.rs); hides with the controls ----------
+    if !root.mini && Playback.has-media && Overlays.drawer-open && root.show-ui: SideDrawer {
+        width: root.width < 800px ? root.width : 360px;
+        x: root.width - self.width - (Overlays.panel-open && root.width >= 800px ? 400px : 0);
+        y: 40px;
+        height: root.height - 40px - root.bar-h;
+        close => { Overlays.drawer-open = false; fs.focus(); }
+    }
+
+    // ---------- Side panel ----------
+    if !root.mini && Playback.has-media && Overlays.panel-open: SidePanel {
+        // Overlays the video; full width on narrow windows.
+        scroll-y <=> Panel.scroll;
+        width: root.width < 800px ? root.width : 400px;
+        x: root.width - self.width;
+        y: 40px;
+        height: root.height - 40px - root.bar-h;
+        tab <=> Panel.tab;
+        sub-tracks: Panel.sub-tracks; audio-tracks: Panel.audio-tracks;
+        audio-devices: Panel.audio-devices; chapters: Panel.chapters; chapter-thumbs: Panel.chapter-thumbs; chapter-has-thumb: Panel.chapter-has-thumb;
+        chapters-refresh => { Panel.chapters-refresh(); }
+        ab-state: Playback.ab-state; hwdec: Panel.hwdec;
+        set-prop(n, v) => { Panel.set-prop(n, v); }
+        run(c) => { Panel.run(c); }
+        load-sub() => { Panel.load-sub(); }
+        seek-to(k) => { Playback.seek(k.to-float()); }
+        chapter-times: Panel.chapter-times;
+        viz-enabled: Viz.enabled; viz-modes: Viz.modes; viz-mode: Viz.mode;
+        viz-styles: Viz.styles; viz-style: Viz.style;
+        viz-select(i) => { Viz.select(i); }
+        viz-select-style(i) => { Viz.select-style(i); }
+        lyrics-enabled: Lyrics.enabled; karaoke-open: Overlays.karaoke-open; lyrics-display: Lyrics.display; lyrics-source: Lyrics.source;
+        lyrics-offset-s: Lyrics.offset; subs-offset-s: Panel.pv-sub-delay;
+        lyrics-offset: Lyrics.offset-label; lyrics-can-save-lrc: Lyrics.can-save-lrc; lyrics-can-embed: Lyrics.can-embed; lyrics-manual: Lyrics.manual;
+        lyrics(n, a) => { root.plugin-command("lyrics", n, a); }
+        subs-enabled: Subtitles.plugin; subs-offset: Subtitles.offset; subs-has-pick: Subtitles.has-pick; subs-pick-label: Subtitles.pick-label; subs-sync: Subtitles.sync;
+        subs(n, a) => { if (n == "offset" || n == "sync") { Panel.sub-offset(n, a); } else { root.plugin-command("subtitle-search", n, a); } }
+        find-subs() => { root.add-subs(); }
+        load-local() => { Subtitles.open-local(); }
+        open-settings(c) => { Settings.category = c; Overlays.settings-open = true; Settings.refresh(c, "", false); }
+        queue: Panel.queue; playlists: Panel.playlists;
+        queue-play(i) => { Panel.queue-play(i); }
+        queue-move(i, d) => { Panel.queue-move(i, d); }
+        queue-remove(i) => { Panel.queue-remove(i); }
+        queue-add() => { Panel.queue-add(); }
+        queue-clear() => { Panel.queue-clear(); }
+        playlist-save(n) => { Panel.playlist-save(n); }
+        playlist-load(k) => { Panel.playlist-load(k); }
+        playlist-delete(k) => { Panel.playlist-delete(k); }
+        preset-name: Panel.preset-name;
+        library: Panel.lib;
+        library-search(q) => { Panel.lib-search(q); }
+        library-play(k) => { Library.open(k, "video"); }
+        recent: Library.recent;
+        recent-open(it) => { Library.open(it.key, it.kind); }
+        library-enqueue(k) => { Library.menu(k, "video", "enqueue"); }
+        sub-delay <=> Panel.pv-sub-delay;
+        sub-scale <=> Panel.pv-sub-scale;
+        sub-pos <=> Panel.pv-sub-pos;
+        audio-delay <=> Panel.pv-audio-delay;
+        boost <=> Panel.pv-boost;
+        rotate <=> Panel.pv-rotate;
+        zoom <=> Panel.pv-zoom;
+        panscan <=> Panel.pv-panscan;
+        brightness <=> Panel.pv-brightness;
+        contrast <=> Panel.pv-contrast;
+        saturation <=> Panel.pv-saturation;
+        gamma <=> Panel.pv-gamma;
+        speed <=> Panel.pv-speed;
+        speed-step: Panel.pv-speed-step;
+        save-preset() => { Panel.save-preset(); }
+        close() => { Overlays.panel-open = false; }
+    }
+
+    // ---------- Network stream loading spinner / error ----------
+    if Notices.loading-show && !root.mini: LoadingOverlay {
+        width: 100%; height: 100%;
+    }
+    if Notices.stream-error != "": StreamErrorBanner {
+        win-w: root.width; win-h: root.height; bar-h: root.bar-h;
+    }
+
+    // ---------- Skip intro / credits (Skip Intro plugin) ----------
+    if Playback.has-media && SkipIntro.label != "" && !root.mini: SkipButton {
+        x: root.width - self.width - 24px;
+        y: root.height - (root.show-ui ? root.bar-h : 0px) - self.height - 24px;
+        text: SkipIntro.label;
+        icon: SkipIntro.icon;
+        clicked => { root.plugin-command("skip-intro", "skip", ""); fs.focus(); }
+        dismiss => { root.plugin-command("skip-intro", "dismiss", ""); fs.focus(); }
+    }
+
+    // ---------- Controls ----------
+    // ---------- Bottom bar: every element is a movable item (Customize Player) ----------
+    if root.bottom-v > 0: BottomBar {
+        width: 100%;
+        reveal: root.bottom-v;
+        win-h: root.height;
+        bar: root.bar;
+        bar-fit: root.bar-fit;
+        bar-has-volume: root.bar-has-volume;
+        fullscreen: root.fullscreen;
+        focused => { fs.focus(); }
+        activity => { root.activity(); }
+        hovered(h) => { root.bottom-hover = h; }
+        more => { overflow.show(); }
+        act(id) => { root.bar-act(id); }
+        is-core(id) => { root.is-core(id) }
+        bar-active(id) => { root.bar-active(id) }
+        fmt(t) => { root.fmt(t) }
+    }
+
+    // ---------- Extension hint above the seek bar (src/preview.rs) ----------
+    if !root.mini && Playback.has-media && root.show-ui && Notices.hint-text != "": HintToast {
+        win-w: root.width; win-h: root.height; bar-h: root.bar-h;
+        focused => { fs.focus(); }
+    }
+
+    // ---------- Miniplayer (Figma "Miniplayer" variants) ----------
+    if root.mini: MiniPlayer {
+        width: 100%; height: 100%;
+        show-ui: root.show-ui;
+        tiny: root.mini-tiny;
+        video-y: root.mini-video-y;
+        video-h: root.mini-video-h;
+        strip-h: root.mini-strip-h;
+        q-shown: root.mini-q-shown;
+        q-h: root.mini-q-h;
+        folder: root.mini-folder;
+        sub: root.mini-sub;
+        q-meta: root.mini-q-meta;
+        queue-durations: root.queue-durations;
+        queue: root.mini-queue;
+        q-sel <=> root.mini-q-sel;
+        focused => { fs.focus(); }
+    }
+
+    overflow := PopupWindow {
+        x: root.width - 220px; y: root.height - root.bar-h - self.height - 6px;
+        width: 210px;
+        Rectangle {
+            background: Theme.bg-a4; border-radius: Metrics.radius-md; border-width: 1px; border-color: Theme.bg-a1;
+            drop-shadow-blur: 12px; drop-shadow-color: Theme.shadow;
+        }
+        VerticalLayout {
+            padding: 6px;
+            for id[i] in Customize.bar-items: OverflowRow { visible: i < Customize.bar-cum.length && Customize.bar-cum[i] > root.bar-fit; height: self.visible ? 36px : 0; id: id;
+                plabel: i < Customize.bar-meta.length ? Customize.bar-meta[i].label : ""; pduo: Icons.plugin-duo(i < Customize.bar-meta.length ? Customize.bar-meta[i].icon : ""); active: root.bar-active(id); act(x) => { root.bar-act(x == "volume" ? "mute" : x); } }
+        }
+    }
+
+    OverlayDialogs {
+        width: 100%; height: 100%;
+        bar-h: root.bar-h;
+        plugin-command(o, n, a) => { root.plugin-command(o, n, a); }
+        focused => { fs.focus(); }
+    }
+    } // keys
+}

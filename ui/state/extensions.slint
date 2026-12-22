@@ -1,0 +1,58 @@
+// Extensions: the Extensions window (one tab per plugin plus All / Marketplace, a gear
+// for the plugin's settings) and the plugin entries other surfaces show (sidebar Sources).
+// Built in src/extwin.rs from the plugin manifests and their contribution points.
+import { SettingRow } from "../settings.slint";
+import { LiveRow } from "../core/rows.slint";
+
+// A plugin tab, or a sidebar source (name = label).
+export struct ExtTab { id: string, name: string, icon: string, on: bool, source: bool }
+// A button on a plugin's overview: `id` is the settings row id ("plugin.<id>.<key>").
+export struct ExtAction { id: string, title: string, label: string }
+// A Home widget (`home.widget`): plugin `id` / `name`, card `label`, `command` run on click.
+// `live`: the package sent content (`vivi-content`): a `value` line, `info` = its sub
+// line, a `progress` bar (< 0: none) and `rows` (src/plugins/content.rs).
+export struct ExtWidget { id: string, name: string, label: string, icon: string, command: string, info: string,
+    live: bool, value: string, progress: float, rows: [LiveRow] }
+
+export global Extensions {
+    in-out property <[ExtTab]> tabs;
+    // Selected tab: a plugin id, or "" for All / Marketplace.
+    in-out property <string> tab;
+    // Position of `tab` in `tabs` (-1 = All / Marketplace).
+    in-out property <int> index: -1;
+    // Gear: the selected plugin's settings instead of its overview.
+    in-out property <bool> gear;
+    // Settings rows of the gear view or the marketplace.
+    in-out property <[SettingRow]> rows;
+    in-out property <string> title;
+    in-out property <string> info;
+    in-out property <string> meta;
+    in-out property <string> icon;
+    in-out property <string> status;
+    in-out property <bool> on;
+    in-out property <bool> source;
+    in-out property <bool> has-settings;
+    // The selected plugin is a downloaded package (built-ins only turn on and off).
+    in-out property <bool> removable;
+    // "Where it shows up" lines of the overview.
+    in-out property <[string]> places;
+    in-out property <[ExtAction]> actions;
+    // Deprecation notice of the selected plugin (catalog `deprecated`), the button that
+    // opens its replacement ("" = none) and the replacement id for open-replacement.
+    in-out property <string> deprecated;
+    in-out property <string> replacement-label;
+    in-out property <string> replacement;
+    // Sidebar → Sources (enabled, not hidden, in the user's order).
+    in-out property <[ExtTab]> sources;
+    // Home widgets of enabled plugins, in the user's order (hidden ones left out).
+    in-out property <[ExtWidget]> widgets;
+    // Open the window on a tab (plugin id or ""), optionally on its settings.
+    callback select(string, bool);
+    // Run a contribution of plugin `id` (command "" opens its tab).
+    callback run(string, string);
+    // Overview "Open" button of a source.
+    callback open-browser();
+    callback open-replacement(string);
+    // "Uninstall…" on the selected plugin's page (asks first; src/extwin.rs).
+    callback uninstall();
+}

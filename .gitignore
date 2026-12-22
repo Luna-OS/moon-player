@@ -1,0 +1,11 @@
+/target
+*.mp4
+*.webm
+.DS_Store
+*.fig
+/_site
+/dist
+!docs/site/video/*.mp4
+!docs/site/video/*.webm
+/result
+/result-*

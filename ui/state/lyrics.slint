@@ -1,0 +1,37 @@
+// Lyrics plugin: the synced / plain lyrics view, full-screen karaoke words and the manual lyrics search (search-*).
+import { KWord, LyricsHit, LyricsState } from "../plugins.slint";
+export global Lyrics {
+    in-out property <[string]> lines;
+    in-out property <int> index: -1;
+    in-out property <bool> plain;
+    // Radio with synced lyrics: lines can be clicked (or Enter) to sync them to now
+    // ("sync-line"); `plain` is the unsynced list until the first click.
+    in-out property <bool> live;
+    in-out property <float> size: 22;
+    in-out property <bool> enabled;
+    // Off | Text | Karaoke; L cycles. Text is the in-player overlay.
+    in-out property <string> display: "Text";
+    in-out property <[KWord]> words;
+    in-out property <int> rows;
+    in-out property <string> source;
+    in-out property <float> offset;
+    in-out property <LyricsState> state: LyricsState.missing;
+    in-out property <string> offset-label: "0.0 s";
+    in-out property <string> title;
+    in-out property <string> artist;
+    // Save as .lrc / embed in tags offered (not when the lyrics already come from there).
+    in-out property <bool> can-save-lrc;
+    in-out property <bool> can-embed;
+    // Synced lyrics of a file: clicking a line seeks there ("seek-line").
+    in-out property <bool> seekable;
+    in-out property <bool> manual;
+    in-out property <string> search-artist;
+    in-out property <string> search-title;
+    in-out property <int> search-selected: -1;
+    in-out property <[LyricsHit]> search-results;
+    in-out property <string> search-status;
+    in-out property <string> search-preview;
+    in-out property <bool> search-busy;
+    // Plugin command from views without their own callback (side drawer).
+    callback cmd(string, string);
+}
