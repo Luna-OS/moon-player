@@ -1,14 +1,49 @@
 name: Release
-# A tag v<version> (the version in Cargo.toml, with a section in CHANGELOG.md) builds and publishes
-# a release. A manual run only builds, for testing: the files are in the run's artifacts.
+# "Run workflow" on main builds and publishes the version in Cargo.toml (with its section in
+# CHANGELOG.md) and sets the tag v<version>. Pushing that tag by hand does the same.
+# On any other branch it only builds, for testing: the files are in the run's artifacts.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: release-${{ github.ref }}
 jobs:
+  # Says no before the long builds, not after them.
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      publish: ${{ steps.v.outputs.publish }}
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ver=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
+          case "$GITHUB_REF" in
+            refs/tags/v*)
+              [ "$GITHUB_REF_NAME" = "v$ver" ] || { echo "::error::The tag is $GITHUB_REF_NAME, Cargo.toml says $ver."; exit 1; } ;;
+            refs/heads/main)
+              if [ -n "$(git ls-remote --tags origin "refs/tags/v$ver")" ]; then
+                echo "::error::v$ver already exists. Raise the version in Cargo.toml first."; exit 1
+              fi ;;
+            *)
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              echo "version=$(bash scripts/release-version.sh)" >> "$GITHUB_OUTPUT"
+              echo "Not on main: this run only builds." >> "$GITHUB_STEP_SUMMARY"
+              exit 0 ;;
+          esac
+          awk -v v="$ver" '/^## \[/{p=index($0,"["v"]")>0; next} p' CHANGELOG.md | grep -q '[^[:space:]]' ||
+            { echo "::error::CHANGELOG.md has no section for $ver."; exit 1; }
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+
   windows:
+    needs: check
     # A failing arm64 build does not hold back the release.
     continue-on-error: ${{ matrix.arch == 'arm64' }}
     strategy:
@@ -20,10 +55,6 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
-      - name: The tag is the version in Cargo.toml
-        if: startsWith(github.ref, 'refs/tags/')
-        shell: bash
-        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -40,7 +71,7 @@ jobs:
       - name: Portable zip and installer
         shell: pwsh
         run: |
-          $ver = (bash scripts/release-version.sh).Trim()
+          $ver = '${{ needs.check.outputs.version }}'
           $name = "moon-player-$ver-windows-${{ matrix.arch }}-portable"
           New-Item -ItemType Directory -Force $name, dist | Out-Null
           Copy-Item target\release\moon-player.exe, mpv\libmpv-2.dll, README.md, LICENSE, CHANGELOG.md $name
@@ -59,21 +90,23 @@ jobs:
           path: dist/*
 
   publish:
-    needs: windows
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [check, windows]
+    if: needs.check.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { path: dist, merge-multiple: true }
       - name: Checksums and release notes
         run: |
-          test -f "dist/moon-player-${GITHUB_REF_NAME#v}-windows-x64-setup.exe"
+          test -f "dist/moon-player-$VERSION-windows-x64-setup.exe"
           (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
-          awk -v v="${GITHUB_REF_NAME#v}" '/^## \[/{p=index($0,"["v"]")>0; next} p' CHANGELOG.md > notes.md
+          awk -v v="$VERSION" '/^## \[/{p=index($0,"["v"]")>0; next} p' CHANGELOG.md > notes.md
           grep -q '[^[:space:]]' notes.md
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --notes-file notes.md --title "Moon Player $GITHUB_REF_NAME"
+        run: gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --notes-file notes.md --title "Moon Player v$VERSION"
