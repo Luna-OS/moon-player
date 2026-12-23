@@ -406,8 +406,13 @@ pub fn setup(app: &AppWindow, player: &Rc<Player>, cfg: AppState, log: bool) {
                                 .invoke_select_profile("".into());
                             return;
                         }
-                        "general.default_player" => {
-                            if let Err(e) = crate::assoc::choose() {
+                        "general.default_player" | "general.default_pictures" => {
+                            let role = if id == "general.default_player" {
+                                crate::assoc::Role::Player
+                            } else {
+                                crate::assoc::Role::Pictures
+                            };
+                            if let Err(e) = crate::assoc::choose(role) {
                                 eprintln!("vivi: default player: {e}");
                             }
                             return;

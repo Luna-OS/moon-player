@@ -34,7 +34,8 @@ distribution and the package format are in [plugins-architecture.md](plugins-arc
 | `library.rs`, `libview.rs` | Media library (SQLite cache in WAL mode with `synchronous=NORMAL`, indexes on `kind` and `(artist, album)`; `MediaKind`; scans, thumbnails) and its UI controller (`Nav` sections; finished thumbnails find their rows through a per-model key index). |
 | `menus.rs`, `dialogs.rs`, `overlays.rs`, `mini.rs`, `loading.rs`, `preview.rs` | Menus, small dialogs, Esc handling, miniplayer, stream loading overlay, seekbar preview (shows the Chapter Thumbnails cache, offers the package). |
 | `fx.rs`, `peaks.rs`, `scenes.rs` | Equalizer / filters, seekbar waveform, package thumbnails. |
-| `assoc.rs` | Windows default apps and "Open with": registry entries for the library's file types (not in Vivi). |
+| `assoc.rs` | Windows default apps and "Open with": registry entries for the library's file types and pictures (not in Vivi). |
+| `photo/` | Pictures: gallery, viewer and editor (not in Vivi). `file.rs` reads and writes, `edit.rs` knows the edits and draws them, `wic.rs` borrows Windows' codecs, `mod.rs` connects them to `ui/photo.slint`. `Player::open` hands pictures over with `photo::take`. |
 | `ipc/`, `mpris.rs`, `desktop.rs`, `about.rs` | Control socket (Unix only, so not in the Windows build): `ipc/mod.rs` socket, connection threads and the `COMMANDS` table, one file per command family (`playback.rs`, `queue.rs`, `bookmarks.rs`, `ui.rs`, `plugins.rs`); MPRIS2, desktop glue, About and update check. |
 | `error.rs` | `Error` (message, I/O, database, JSON) and `error::Result`, replacing `Result<_, String>` step by step (the control-socket commands use it). |
 | `ticker.rs` | The UI thread's shared scheduler for repeating tasks. |

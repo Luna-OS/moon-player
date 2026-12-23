@@ -21,6 +21,12 @@ pub(crate) fn wire(
                 cps.join(" ")
             );
         }
+        if let Some(used) = weak
+            .upgrade()
+            .and_then(|a| crate::photo::key(&a, s, shift, ctrl, alt))
+        {
+            return used;
+        }
         use keymap::Action as A;
         let own_alt = |a: Option<A>| {
             matches!(

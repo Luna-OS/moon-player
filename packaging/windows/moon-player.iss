@@ -88,6 +88,7 @@ Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\moon-pla
 Filename: "{app}\moon-player.exe"; Parameters: "--register-player"; Flags: runhidden; Check: not IsAdminInstallMode
 Filename: "{app}\moon-player.exe"; Parameters: "--register-player-all-users"; Flags: runhidden; Check: IsAdminInstallMode
 Filename: "{app}\moon-player.exe"; Parameters: "--default-player"; Description: "Make Moon Player the default player (opens the Windows settings)"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\moon-player.exe"; Parameters: "--default-pictures"; Description: "Open pictures with Moon Player too (opens the Windows settings)"; Flags: nowait postinstall skipifsilent unchecked
 Filename: "{app}\moon-player.exe"; Description: "{cm:LaunchProgram,Moon Player}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]

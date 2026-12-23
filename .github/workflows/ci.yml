@@ -78,17 +78,25 @@ jobs:
           $v = & "$app\moon-player.exe" --version | Out-String
           if ($v -notmatch '^moon-player \d') { throw "installed moon-player --version printed nothing" }
           # Default apps and "Open with"
-          $caps = (Get-ItemProperty HKCU:\Software\RegisteredApplications).'Moon Player'
-          if (-not $caps) { throw "not in the default apps" }
-          $id = (Get-ItemProperty "HKCU:\$caps\FileAssociations").'.mkv'
-          $open = (Get-Item "HKCU:\Software\Classes\$id\shell\open\command").GetValue('')
-          if ($open -ne "`"$app\moon-player.exe`" `"%1`"") { throw ".mkv opens with $open" }
+          $ids = foreach ($pair in ('Moon Player', '.mkv'), ('Moon Player Pictures', '.jpg')) {
+            $name, $ext = $pair
+            $caps = (Get-ItemProperty HKCU:\Software\RegisteredApplications).$name
+            if (-not $caps) { throw "$name is not in the default apps" }
+            $id = (Get-ItemProperty "HKCU:\$caps\FileAssociations").$ext
+            $open = (Get-Item "HKCU:\Software\Classes\$id\shell\open\command").GetValue('')
+            if ($open -ne "`"$app\moon-player.exe`" `"%1`"") { throw "$ext opens with $open" }
+            $id
+          }
           Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
           Start-Sleep 3
           if (Test-Path "$app\moon-player.exe") { throw "uninstall left moon-player.exe" }
           if (Test-Path $lnk) { throw "uninstall left the shortcut" }
-          if ((Get-Item HKCU:\Software\RegisteredApplications).GetValue('Moon Player')) { throw "uninstall left the default apps entry" }
-          if (Test-Path "HKCU:\Software\Classes\$id") { throw "uninstall left the file types" }
+          foreach ($name in 'Moon Player', 'Moon Player Pictures') {
+            if ((Get-Item HKCU:\Software\RegisteredApplications).GetValue($name)) { throw "uninstall left $name in the default apps" }
+          }
+          foreach ($id in $ids) {
+            if (Test-Path "HKCU:\Software\Classes\$id") { throw "uninstall left the file type $id" }
+          }
       - uses: actions/upload-artifact@v7
         with:
           name: moon-player-windows-x64

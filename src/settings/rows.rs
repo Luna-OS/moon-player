@@ -294,7 +294,8 @@ pub(crate) fn all_rows(c: &Config, devices: &[String]) -> Vec<(SettingRow, bool)
         &["English"],
     );
     if cfg!(windows) {
-        r.header("Default player").action("general.default_player", "Default player", "Open videos and music with Moon Player by default. Windows shows its settings page for it: choose Set default there, or single file types.", "Choose…");
+        r.header("Default apps").action("general.default_player", "Default player", "Open videos and music with Moon Player by default. Windows shows its settings page for it: choose Set default there, or single file types.", "Choose…")
+            .action("general.default_pictures", "Default picture viewer", "Open pictures with Moon Player by default. Windows shows its settings page for it: choose Set default there, or single file types.", "Choose…");
     }
     r.header("Startup")
         .action("interface.onboarding", "Welcome tour", "Show the first-run introduction again.", "Show")

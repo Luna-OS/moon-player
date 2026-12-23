@@ -86,6 +86,7 @@ pub(crate) fn setup_features(
     ipc::sweep_stale();
     ipc::setup(app, player, cfg.config().general.remote_control);
     crate::bookmarks::setup(app, player, log);
+    crate::photo::setup(app, player);
     crate::sleep::setup(app, player, cfg.clone());
     crate::transitions::setup(player, cfg.clone(), log);
     crate::status::setup(app, player);

@@ -1,6 +1,6 @@
 <p align="center"><img src="packaging/moon-player.png" width="112" alt=""></p>
 <h1 align="center">Moon Player</h1>
-<p align="center">A fast video and music player for Windows, calmly under the moon.</p>
+<p align="center">A fast video, music and picture player for Windows, calmly under the moon.</p>
 
 ![Home in the Moon night theme](docs/screenshots/home.jpg)
 
@@ -12,11 +12,16 @@ practically every format.
 
 - Video and music library with covers, series, playlists, mixes and history
 - Subtitles, chapters, equalizer, A-B loop, playback speed, mini player
+- Pictures: gallery, viewer and an editor with crop, colours, filters, drawing and hiding
 - Web radio, streams and web links; plugins from [Vivi's catalog](https://plugins.viviplayer.app)
 - **Moon night** and **Moon day** themes, OLED, Moon accent colours
 - Moon backgrounds: Moon night, Crescent, Horizon, Starry sky, or none
 
 Everything in detail: [docs/features.md](docs/features.md). The interface is in English.
+
+| Gallery | Picture editor |
+|---|---|
+| ![Gallery](docs/screenshots/pictures.jpg) | ![Picture editor](docs/screenshots/picture-editor.jpg) |
 
 | Settings | Crescent background |
 |---|---|
@@ -31,8 +36,9 @@ needs the Microsoft Visual C++ runtime.
 The files are not signed, so Windows may show "Windows protected your PC". *More info → Run anyway* starts
 the installer; `SHA256SUMS` in the release lets you check the download first.
 
-**As the default player:** tick the box at the end of the installer or go to *Settings → General → Default
-player*. Windows opens its own settings page; choose *Set default* there. Apps cannot set this themselves.
+**As the default player or picture viewer:** tick the boxes at the end of the installer or go to *Settings →
+General → Default apps*. Windows opens its own settings page; choose *Set default* there. Apps cannot set
+this themselves.
 
 Settings and library live in Moon Player's own folders. Vivi can stay installed next to it.
 

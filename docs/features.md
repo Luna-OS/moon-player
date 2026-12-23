@@ -1,7 +1,39 @@
 # Moon Player — full feature reference
 
-> Everything here comes from [Vivi](https://github.com/Loafer19/vivi), which Moon Player is based on.
+> Everything here except [Pictures](#pictures) comes from [Vivi](https://github.com/Loafer19/vivi), which Moon Player is based on.
 > Short overview: [README](../README.md). `~` is your user folder (`%USERPROFILE%`).
+
+## Pictures
+
+Open a picture from Explorer, by drag and drop, with *Open file*, on the command line, or with *Pictures* in the
+library, which starts in your Pictures folder. A playing video pauses, music goes on.
+
+- **Formats**: JPEG, PNG, WebP, GIF, BMP, TIFF, ICO; GIF, WebP and PNG animations move. HEIC (iPhone), AVIF and
+  JPEG XL are read with Windows' own codecs; without them Moon Player says which one is missing.
+- **Gallery**: folders and pictures, by name (2 before 10) or newest first. Files that are only in OneDrive keep
+  an icon and are downloaded when you open them.
+- **Viewer**: mouse wheel zooms at the pointer, drag moves, double-click is fullscreen; copy, show in Explorer.
+- **Editor**, with undo for every step and a look at the original:
+  - *Crop*: free or a fixed shape, turn, mirror, flip, straighten up to 45°
+  - *Adjust*: brightness, contrast, highlights, shadows, saturation, warmth, sharpness, vignette
+  - *Filters*: Moonlight, Dusk, Midnight, Dawn, Vivid, Faded, Silver, Sepia
+  - *Draw*: pen, marker, arrow, box, circle, text; *Hide* turns an area into coarse blocks
+- **Saving**: a copy as JPEG, PNG, WebP (lossless), TIFF or BMP, or in place of the original after a question (JPEG,
+  PNG, WebP, BMP with one picture of 8 bits per colour). Colour profile and photo details stay; the details can be
+  left out. The small preview inside a photo is always removed, because it would still show what was cut off or hidden.
+  Of an animation the first picture is edited.
+
+| Key | Gallery | Viewer | Editor |
+|---|---|---|---|
+| Arrows | move | previous / next | |
+| `Enter`, `Backspace` | open, folder above | | |
+| `Home`, `End` | first / last | first / last | |
+| `+` `-` `0` `1` | | zoom in, out, fit, 100 % | |
+| `R`, `Shift+R` | | turn right, left | |
+| `E`, `G` | | edit, gallery | |
+| `Ctrl+C` | | copy the picture | |
+| `Ctrl+Z`, `Ctrl+Y`, `Ctrl+S` | | | undo, redo, save |
+| `F`, `Esc` | fullscreen, back | fullscreen, back | cancel |
 
 ## Features
 - Plays nearly any format via libmpv (OpenGL render API), `hwdec=auto-safe`; only the hardware-decoding interop for the GPU vivi renders on is loaded (VA-API on Mesa, CUDA on NVIDIA; override with `[playback] hwdec_interop`)
@@ -23,7 +55,7 @@
 - Responsive layout down to 480×320: the bottom bar folds extra buttons into a “⋯” menu, the side panel overlays the video (full width below 800 px), the library switches to an icon rail and list view, Settings uses a category dropdown — see [docs/screenshots/responsive](screenshots/responsive)
 - Seek-bar hover preview: frame thumbnails while hovering the seek bar, from the Chapter Thumbnails extension (the player offers it the first time you hover the seek bar of a video)
 - Queue (add, drop, reorder, remove), saved `.m3u` playlists, resume where you left off, recent files
-- Windows default player: Settings → General → *Default player*, or `moon-player --default-player`; also in Explorer's *Open with*
+- Windows default apps: Settings → General → *Default player* and *Default picture viewer*, or `moon-player --default-player` and `--default-pictures`; also in Explorer's *Open with*
 - Open via file dialog, command line (multiple files are queued), or drag & drop
 - Settings (`Ctrl+,`) with search, Basic/Advanced mode and tooltips: System, Moon day, Moon night and OLED (pure black) themes, a Moon background, accent color, resume, default speed, hwdec, preferred audio/subtitle languages, volume cap, subtitle size, auto-load, privacy. Saved to `~/.config/moon-player/config.toml`
 - Library sidebar with an icon rail and history: home screen (Continue Watching, Listen Again, frequent folders/playlists/artists, Favorites, Recently Added/Played), Video folders with breadcrumb, Streams, Music by songs/albums/artists/genres, playlists, search (Ctrl+F; ranked, forgives typos, ignores case and diacritics, reads a UA/EN keyboard-layout slip such as `ghbdsn` → Привіт and transliteration such as `сінтел` ↔ `sintel`), sort, grid/list, right-click menu, thumbnails via ffmpeg

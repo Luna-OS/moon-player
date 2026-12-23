@@ -39,11 +39,15 @@ pub fn spawn(
     }
 }
 
-/// Media files (one, or several with `many`), with Media and All files filters.
+/// Media files (one, or several with `many`), with Media, Pictures and All files filters.
 pub fn media(title: &str, many: bool, done: impl FnOnce(Vec<PathBuf>) + 'static) {
+    // Pictures open in their own viewer (src/photo/).
+    let pictures: Vec<&str> = crate::photo::file::extensions().collect();
     let d = rfd::AsyncFileDialog::new()
         .set_title(title)
+        .add_filter("Media and pictures", &[MEDIA, &pictures].concat())
         .add_filter("Media", MEDIA)
+        .add_filter("Pictures", &pictures)
         .add_filter("All files", &["*"]);
     spawn(
         async move {

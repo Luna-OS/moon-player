@@ -32,6 +32,7 @@ mod nowplaying;
 mod overlays;
 mod palette;
 mod peaks;
+mod photo;
 mod player;
 mod plugins;
 mod preview;

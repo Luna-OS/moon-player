@@ -1,0 +1,114 @@
+// Pictures (src/photo/): the gallery, the viewer and the editor. Not in Vivi.
+export enum PhotoMode { grid, view, edit }
+export enum PhotoTab { crop, adjust, looks, draw }
+
+// A tile of the gallery or the strip.
+export struct PhotoItem { name: string, folder: bool, thumb: image, has-thumb: bool }
+export struct PhotoLook { label: string, thumb: image }
+export struct PhotoSlider { id: string, label: string, value: float, minimum: float }
+export struct PhotoColor { value: color, label: string }
+
+export global Photo {
+    in-out property <bool> open;
+    in-out property <PhotoMode> mode;
+
+    // Gallery
+    in-out property <[PhotoItem]> items;
+    in-out property <string> folder;      // name of the folder shown
+    in-out property <string> summary;     // "3 folders, 128 pictures"
+    in-out property <bool> can-up;
+    in-out property <bool> listing;
+    in-out property <bool> newest;
+    in-out property <int> list-tick;      // a new folder: scroll to its start
+    in-out property <int> selected;       // tile the arrow keys are on
+    in-out property <int> columns: 1;     // set by the view, read by the arrow keys
+    callback window(int, int);            // tiles in view: load their pictures
+    callback open-item(int);
+    callback up();
+    callback pick-folder();
+    callback sort();
+    callback close();
+
+    // Viewer. `small` fits a screen, `full` has every pixel and is only made when zoomed in.
+    in-out property <image> small;
+    in-out property <image> full;
+    in-out property <bool> has-full;
+    in-out property <int> pw;             // size of what is shown, in pixels of the file
+    in-out property <int> ph;
+    in-out property <string> name;
+    in-out property <string> info;        // "4032 × 3024 · 3.1 MB"
+    in-out property <string> position;    // "3 / 20"
+    in-out property <string> error;
+    in-out property <bool> loading;
+    in-out property <bool> can-prev;
+    in-out property <bool> can-next;
+    in-out property <[PhotoItem]> strip;  // the pictures around the current one
+    in-out property <int> strip-current;
+    // Zoom and pan commands from the keys: "in", "out", "fit", "full".
+    in-out property <string> zoom-op;
+    in-out property <int> zoom-tick;
+    in-out property <int> view-tick;      // another picture: back to fit
+    callback step(int);
+    callback strip-pick(int);
+    callback want-full();
+    callback gallery();
+    callback copy();
+    callback reveal();
+    callback turn(int);                   // quarter turns right, opens the editor
+    callback edit();
+
+    // Editor
+    in-out property <PhotoTab> tab;
+    in-out property <bool> changed-any;
+    in-out property <bool> can-undo;
+    in-out property <bool> can-redo;
+    in-out property <bool> comparing;
+    in-out property <[PhotoSlider]> sliders;
+    in-out property <float> angle;
+    in-out property <[PhotoLook]> looks;
+    in-out property <int> look;
+    in-out property <[string]> ratios;
+    in-out property <string> ratio;
+    in-out property <float> crop-x;
+    in-out property <float> crop-y;
+    in-out property <float> crop-w: 1;
+    in-out property <float> crop-h: 1;
+    in-out property <string> tool: "pen";
+    in-out property <[PhotoColor]> colors;
+    in-out property <int> color;
+    in-out property <int> width: 1;       // index: thin, medium, thick, very thick
+    in-out property <string> text;
+    // The mark being drawn, over the picture until it is part of it.
+    in-out property <string> draft;
+    in-out property <length> draft-width;
+    in-out property <bool> draft-filled;
+    callback set-tab(PhotoTab);
+    callback slide(string, float);
+    callback set-angle(float);
+    callback set-look(int);
+    callback set-ratio(string);
+    callback rotate(int);
+    callback flip(bool);                  // true: left and right
+    callback compare(bool);
+    callback undo();
+    callback redo();
+    callback reset();
+    callback clear-marks();
+    callback cancel();
+    // Pointer on the picture: "down", "move", "up"; place and size of the picture in px.
+    callback pointer(string, float, float, float, float);
+
+    // Save sheet
+    in-out property <bool> save-open;
+    in-out property <bool> saving;
+    in-out property <bool> replaceable;
+    in-out property <float> quality: 92;
+    in-out property <bool> quality-used;  // the picture is a JPEG
+    in-out property <[string]> sizes;
+    in-out property <string> size;
+    in-out property <bool> details: true;
+    in-out property <bool> has-details;
+    callback save();                      // open the sheet
+    callback save-copy();
+    callback save-over();
+}

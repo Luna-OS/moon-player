@@ -5,6 +5,7 @@
 // (32 px thumbnail, gap 10, Inter 14; watched rows dimmer with an orange progress line;
 // "⋯" on hover). Home is a 3-column widget grid with a Customize Home button in the header.
 import { MoonSky } from "core/sky.slint";
+import { Photo } from "state/photo.slint";
 import { ScrollView } from "std-widgets.slint";
 import { TextField, Toggle, Segmented } from "core/controls.slint";
 import { Theme, Metrics, Icon, TriIcon } from "core/theme.slint";
@@ -732,6 +733,7 @@ export component LibraryView inherits Rectangle {
                 RailButton { label: "Home"; icon: "home"; active-icon: @image-url("../assets/icons/layers/home-active-b.svg"); active-accent: @image-url("../assets/icons/layers/home-active-a.svg"); active-dim: @image-url("../assets/icons/layers/home-active-d.svg"); active: root.section == "home"; clicked => { root.navigate("home"); } }
                 RailButton { label: "Videos"; icon: "videos"; active-icon: @image-url("../assets/icons/layers/videos-active-b.svg"); active-accent: @image-url("../assets/icons/layers/videos-active-a.svg"); active-dim: @image-url("../assets/icons/layers/videos-active-d.svg"); active: root.section == "video"; clicked => { root.navigate("video"); } }
                 RailButton { label: "Music"; icon: "songs"; active-icon: @image-url("../assets/icons/layers/songs-active-b.svg"); active-accent: @image-url("../assets/icons/layers/songs-active-a.svg"); active-dim: @image-url("../assets/icons/layers/songs-active-d.svg"); active: root.section == "music"; clicked => { root.navigate("music"); } }
+                RailButton { label: "Pictures"; icon: "pictures"; clicked => { Photo.gallery(); } }
                 RailButton { label: "Streams"; icon: "streaming"; active-icon: @image-url("../assets/icons/layers/streaming-active-b.svg"); active-accent: @image-url("../assets/icons/layers/streaming-active-a.svg"); active-dim: @image-url("../assets/icons/layers/streaming-active-d.svg"); active: root.section == "streams" && Streams.view == "hub"; clicked => { root.navigate("streams"); } }
                 RailButton { label: "Playlists"; icon: "playlist"; active-icon: @image-url("../assets/icons/layers/playlist-active-b.svg"); active-accent: @image-url("../assets/icons/layers/playlist-active-a.svg"); active-dim: @image-url("../assets/icons/layers/playlist-active-d.svg"); active: root.section == "playlists"; clicked => { root.navigate("playlists"); } }
                 RailButton { label: "Recently played"; icon: "recent"; active-icon: @image-url("../assets/icons/layers/recent-active-b.svg"); active-accent: @image-url("../assets/icons/layers/recent-active-a.svg"); active-dim: @image-url("../assets/icons/layers/recent-active-d.svg"); active: root.section == "recent"; clicked => { root.navigate("recent"); } }

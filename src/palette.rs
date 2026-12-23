@@ -37,6 +37,7 @@ fn entries() -> Vec<Entry> {
     };
     v.push(app("app:marketplace", "Extensions: All / Marketplace"));
     v.push(app("app:customize", "Customize Player"));
+    v.push(app("app:pictures", "Pictures"));
     // The Streams hub (#86).
     v.push(app("app:streams:url", "Streams: open a URL"));
     for t in crate::streams::route::Tab::ALL {
@@ -200,6 +201,7 @@ fn run(a: &AppWindow, id: &str) {
         _ => match arg {
             "marketplace" => crate::extwin::open(a, "", false),
             "customize" => a.global::<crate::Overlays>().set_customize_open(true),
+            "pictures" => crate::photo::gallery(a),
             p => crate::streams::open_page(a, p),
         },
     }

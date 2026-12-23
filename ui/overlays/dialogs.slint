@@ -10,6 +10,7 @@ import { NetworkStreamDialog, NewPlaylistDialog, QrDialog, ConfirmDialog, Shortc
 import { MenuPanel } from "../menu.slint";
 import { SubtitleDialog, TagReviewDialog, LyricsSearchDialog } from "../plugins.slint";
 import { Overlays } from "../state/overlays.slint";
+import { Photo } from "../state/photo.slint";
 import { Playback } from "../state/playback.slint";
 import { Dialogs } from "../state/dialogs.slint";
 import { Menus } from "../state/menus.slint";
@@ -215,7 +216,7 @@ if Overlays.shortcuts-open: ShortcutsDialog {
 if Notices.resume-text != "": Rectangle {
     width: toast.preferred-width; height: 52px;
     x: (root.width - self.width) / 2;
-    y: root.height - (Playback.has-media ? root.bar-h : 0px) - self.height - 16px;
+    y: root.height - (Photo.open ? 76px : Playback.has-media ? root.bar-h : 0px) - self.height - 16px;
     border-radius: Metrics.radius-xxl;
     background: Theme.bar;
     accessible-role: AccessibleRole.text; accessible-label: Notices.resume-text;
