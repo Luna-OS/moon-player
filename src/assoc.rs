@@ -1,8 +1,9 @@
-//! Windows "Default apps": registers Moon Player for its video and music files, so that it can
-//! be picked as the default player and is offered in Explorer's "Open with".
+//! Windows "Default apps": registers Moon Player for its video, music and picture files, so that
+//! it can be picked as the default app and is offered in Explorer's "Open with". Pictures are an
+//! app of their own there ([`PICTURES`]): the player and the picture viewer are chosen separately.
 //!
 //! Windows lets only the user choose a default app, never the app itself. So there are two steps:
-//! register (the installer does it, and Settings → General → Default player, for the portable
+//! register (the installer does it, and Settings → General → Default apps, for the portable
 //! version), then open the Windows settings page where the choice is made.
 
 // Used on Windows only.
@@ -13,10 +14,29 @@ use crate::library::{AUDIO_EXT, VIDEO_EXT};
 /// The name in `RegisteredApplications`; the Windows settings page is opened by it.
 const APP: &str = "Moon Player";
 const CAPABILITIES: &str = r"MoonPlayer\Capabilities";
+/// The same for pictures.
+const PICTURES: &str = "Moon Player Pictures";
+const PICTURE_CAPABILITIES: &str = r"MoonPlayer\Pictures";
 const APP_KEY: &str = r"Classes\Applications\moon-player.exe";
 /// Also TypeScript sources: offered in "Open with", but not taken over by the "Set default"
 /// button of Windows, which sets every listed type at once.
 const NOT_BY_DEFAULT: &[&str] = &["ts"];
+
+/// Which of the two default apps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    Player,
+    Pictures,
+}
+
+impl Role {
+    fn app(self) -> &'static str {
+        match self {
+            Self::Player => APP,
+            Self::Pictures => PICTURES,
+        }
+    }
+}
 
 /// What the command line asks for (`--register-player` and so on).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,8 +47,8 @@ pub enum Task {
     Unregister {
         all_users: bool,
     },
-    /// Register for this user, then open the Windows page.
-    Choose,
+    /// Register for this user, then open the Windows page of the player or of the pictures.
+    Choose(Role),
 }
 
 impl Task {
@@ -38,7 +58,8 @@ impl Task {
             "--register-player-all-users" => Self::Register { all_users: true },
             "--unregister-player" => Self::Unregister { all_users: false },
             "--unregister-player-all-users" => Self::Unregister { all_users: true },
-            "--default-player" => Self::Choose,
+            "--default-player" => Self::Choose(Role::Player),
+            "--default-pictures" => Self::Choose(Role::Pictures),
             _ => return None,
         })
     }
@@ -54,7 +75,9 @@ struct Value {
 
 fn extensions() -> impl Iterator<Item = (&'static str, &'static str)> {
     let video = VIDEO_EXT.iter().map(|e| (*e, "video"));
-    video.chain(AUDIO_EXT.iter().map(|e| (*e, "audio")))
+    video
+        .chain(AUDIO_EXT.iter().map(|e| (*e, "audio")))
+        .chain(crate::photo::file::extensions().map(|e| (e, "picture")))
 }
 
 /// The file type's own name in the registry, e.g. `MoonPlayer.mkv`.
@@ -78,13 +101,22 @@ fn values(exe: &str) -> Vec<Value> {
     add(APP_KEY, "FriendlyAppName", APP);
     add(&format!(r"{APP_KEY}\DefaultIcon"), "", &icon);
     add(&format!(r"{APP_KEY}\shell\open\command"), "", &open);
-    add(CAPABILITIES, "ApplicationName", APP);
-    add(
-        CAPABILITIES,
-        "ApplicationDescription",
-        "Plays videos and music, calmly under the moon.",
-    );
-    add(CAPABILITIES, "ApplicationIcon", &icon);
+    for (key, name, text) in [
+        (
+            CAPABILITIES,
+            APP,
+            "Plays videos and music, calmly under the moon.",
+        ),
+        (
+            PICTURE_CAPABILITIES,
+            PICTURES,
+            "Shows and edits pictures, calmly under the moon.",
+        ),
+    ] {
+        add(key, "ApplicationName", name);
+        add(key, "ApplicationDescription", text);
+        add(key, "ApplicationIcon", &icon);
+    }
     for (ext, kind) in extensions() {
         let id = prog_id(ext);
         let class = format!(r"Classes\{id}");
@@ -99,19 +131,18 @@ fn values(exe: &str) -> Vec<Value> {
             "",
         );
         if !NOT_BY_DEFAULT.contains(&ext) {
-            add(
-                &format!(r"{CAPABILITIES}\FileAssociations"),
-                &format!(".{ext}"),
-                &id,
-            );
+            let app = if kind == "picture" {
+                PICTURE_CAPABILITIES
+            } else {
+                CAPABILITIES
+            };
+            add(&format!(r"{app}\FileAssociations"), &format!(".{ext}"), &id);
         }
     }
     // Last: from here on Windows lists the app.
-    add(
-        "RegisteredApplications",
-        APP,
-        &format!(r"Software\{CAPABILITIES}"),
-    );
+    for (name, key) in [(APP, CAPABILITIES), (PICTURES, PICTURE_CAPABILITIES)] {
+        add("RegisteredApplications", name, &format!(r"Software\{key}"));
+    }
     v
 }
 
@@ -131,7 +162,7 @@ pub fn run(task: Task) -> bool {
             win::unregister(win::root(all_users), "Software");
             Ok(())
         }
-        Task::Choose => choose(),
+        Task::Choose(role) => choose(role),
     };
     if let Err(e) = &done {
         eprintln!("vivi: default player: {e}");
@@ -146,10 +177,10 @@ pub fn run(_task: Task) -> bool {
 }
 
 /// Register this program (unless an installation for all users did) and open the Windows
-/// page where the user picks the default player.
+/// page where the user picks the default app.
 #[cfg(windows)]
-pub fn choose() -> Result<(), String> {
-    let machine = win::registered(win::root(true));
+pub fn choose(role: Role) -> Result<(), String> {
+    let machine = win::registered(win::root(true), role.app());
     let registered = if machine {
         Ok(())
     } else {
@@ -161,18 +192,21 @@ pub fn choose() -> Result<(), String> {
     } else {
         "registeredAppUser"
     };
-    let page = format!("ms-settings:defaultapps?{by}={}", APP.replace(' ', "%20"));
+    let page = format!(
+        "ms-settings:defaultapps?{by}={}",
+        role.app().replace(' ', "%20")
+    );
     registered.and(win::open(&page))
 }
 
 #[cfg(not(windows))]
-pub fn choose() -> Result<(), String> {
+pub fn choose(_role: Role) -> Result<(), String> {
     Err("only on Windows".into())
 }
 
 #[cfg(windows)]
 mod win {
-    use super::{own_keys, values, APP};
+    use super::{own_keys, values};
     use core::ffi::c_void;
     use std::ptr::null;
 
@@ -288,8 +322,8 @@ mod win {
         }
     }
 
-    pub fn registered(root: Hkey) -> bool {
-        has(root, r"Software\RegisteredApplications", APP)
+    pub fn registered(root: Hkey, app: &str) -> bool {
+        has(root, r"Software\RegisteredApplications", app)
     }
 
     #[cfg(test)]
@@ -334,7 +368,7 @@ mod tests {
     #[test]
     fn every_library_type_is_registered() {
         let v = values(EXE);
-        for (ext, _) in extensions() {
+        for (ext, kind) in extensions() {
             let id = prog_id(ext);
             assert_eq!(
                 data(&v, &format!(r"Classes\{id}\shell\open\command"), "").unwrap(),
@@ -342,12 +376,19 @@ mod tests {
             );
             let open_with = format!(r"Classes\.{ext}\OpenWithProgids");
             assert!(data(&v, &open_with, &id).is_some());
-            let by_default = data(
-                &v,
-                r"MoonPlayer\Capabilities\FileAssociations",
-                &format!(".{ext}"),
+            let in_app = |app: &str| {
+                let key = format!(r"MoonPlayer\{app}\FileAssociations");
+                data(&v, &key, &format!(".{ext}"))
+            };
+            // Listed in one of the two apps, never in both.
+            let picture = kind == "picture";
+            let (player, pictures) = (in_app("Capabilities"), in_app("Pictures"));
+            assert_eq!(
+                player,
+                (!picture && ext != "ts").then(|| id.clone()),
+                "{ext}"
             );
-            assert_eq!(by_default, (ext != "ts").then_some(id), "{ext}");
+            assert_eq!(pictures, picture.then_some(id), "{ext}");
         }
         assert_eq!(
             data(&v, r"Classes\MoonPlayer.mkv", "").unwrap(),
@@ -356,6 +397,14 @@ mod tests {
         assert_eq!(
             data(&v, "RegisteredApplications", APP).unwrap(),
             r"Software\MoonPlayer\Capabilities"
+        );
+        assert_eq!(
+            data(&v, "RegisteredApplications", PICTURES).unwrap(),
+            r"Software\MoonPlayer\Pictures"
+        );
+        assert_eq!(
+            data(&v, r"Classes\MoonPlayer.jpg", "").unwrap(),
+            "JPG picture"
         );
     }
 

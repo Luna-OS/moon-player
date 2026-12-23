@@ -253,6 +253,10 @@ impl Player {
     /// Open `path` in place of the current file; it starts playing unless *Start playing
     /// as soon as a file opens* is off ([`AUTOPLAY`]), then it opens paused.
     pub fn open(&self, path: &str) {
+        // Pictures have their own viewer (src/photo/).
+        if crate::photo::take(path) {
+            return;
+        }
         self.save_position();
         let (mpv, path) = (self.mpv.clone(), path.to_string());
         crate::render::when_ready(move || {
@@ -411,6 +415,9 @@ impl Player {
 
     /// Append to the queue (mpv playlist); starts playing if idle.
     pub fn enqueue(&self, path: &str) {
+        if crate::photo::take(path) {
+            return;
+        }
         let (mpv, path) = (self.mpv.clone(), path.to_string());
         crate::render::when_ready(move || {
             if let Err(e) = mpv.command("loadfile", &[&quote(&path), "append-play"]) {

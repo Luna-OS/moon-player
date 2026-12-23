@@ -97,6 +97,10 @@ pub(crate) fn debug_ui(app: &AppWindow) {
     if let Some(n) = var("VIVI_LIB") {
         app.global::<crate::Library>().invoke_navigate(n.into());
     }
+    // VIVI_PHOTO=<picture or folder> [VIVI_PHOTO_DO=<step>;…] (src/photo/mod.rs, `debug`).
+    if let Some(p) = var("VIVI_PHOTO") {
+        crate::photo::debug(app, &p, var("VIVI_PHOTO_DO"));
+    }
     if let Some(q) = var("VIVI_LIBQ") {
         app.global::<crate::Library>().set_query(q.clone().into());
         app.global::<crate::Library>().invoke_search(q.into());

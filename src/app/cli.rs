@@ -12,6 +12,8 @@ Options:
   -h, --help       Print this help and exit
   -V, --version    Print the version and exit
   --default-player Open the Windows settings to make Moon Player the default player
+  --default-pictures
+                   The same for pictures
   --register-player, --unregister-player
                    Add Moon Player to Windows' default apps, or remove it
   --               Treat every following argument as a file, even if it starts with -
@@ -96,7 +98,7 @@ mod tests {
         assert_eq!(p(&["--help", "--version"]), Cli::Help);
         assert_eq!(
             p(&["--default-player"]),
-            Cli::Player(crate::assoc::Task::Choose)
+            Cli::Player(crate::assoc::Task::Choose(crate::assoc::Role::Player))
         );
         let Cli::Run {
             files,

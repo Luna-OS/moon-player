@@ -1,0 +1,542 @@
+// Pictures (src/photo/): gallery, viewer and editor over the whole window. Not in Vivi.
+import { Theme, Metrics, Icon, TriIcon } from "core/theme.slint";
+import { IconButton, PrimaryButton, SecondaryButton, FlatButton, ButtonSize } from "core/buttons.slint";
+import { Toggle, Segmented, TextField } from "core/controls.slint";
+import { Slider } from "core/slider.slint";
+import { EmptyState } from "core/empty-state.slint";
+import { ScrollView, ListView } from "std-widgets.slint";
+import { Photo, PhotoMode, PhotoTab, PhotoItem } from "state/photo.slint";
+import { Playback } from "state/playback.slint";
+
+component Title inherits Text { color: Theme.fg-1; font-size: Metrics.font-md; font-weight: 600; }
+component Hint inherits Text { color: Theme.fg-a2; font-size: Metrics.font-sm; wrap: word-wrap; }
+
+// ---------- gallery ----------
+component Tile inherits Rectangle {
+    in property <PhotoItem> it;
+    in property <bool> current;
+    callback clicked();
+    border-radius: Metrics.radius-md;
+    background: ta.has-hover ? Theme.bg-a1 : Theme.bg-a3;
+    border-width: root.current ? 2px : 0px; border-color: Theme.accent;
+    clip: true;
+    if root.it.has-thumb: Image {
+        x: 4px; y: 4px; width: parent.width - 8px; height: parent.height - 34px;
+        source: root.it.thumb; image-fit: contain;
+    }
+    if !root.it.has-thumb: TriIcon {
+        x: (parent.width - 36px) / 2; y: (parent.height - 30px - 36px) / 2; width: 36px; height: 36px;
+        name: root.it.folder ? "folder" : "pictures"; tint: Theme.fg-a2; opacity: root.it.folder ? 1 : 0.5;
+    }
+    Text {
+        x: 8px; y: parent.height - 26px; width: parent.width - 16px; height: 20px;
+        text: root.it.name; color: Theme.fg-2; font-size: Metrics.font-sm;
+        horizontal-alignment: center; vertical-alignment: center; overflow: elide;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer; clicked => { root.clicked(); }
+        accessible-role: button; accessible-label: root.it.name;
+        accessible-action-default => { root.clicked(); }
+    }
+}
+
+component Gallery inherits Rectangle {
+    background: Theme.bg-b1;
+    VerticalLayout {
+        Rectangle {
+            height: 52px;
+            HorizontalLayout {
+                padding-left: 10px; padding-right: 10px; spacing: Metrics.space-2; alignment: stretch;
+                VerticalLayout { alignment: center; IconButton { duo: "arrow-left"; tip: "Back (Esc)"; clicked => { Photo.close(); } } }
+                VerticalLayout { alignment: center; IconButton { duo: "arrow-up"; tip: "Folder above (Backspace)"; opacity: Photo.can-up ? 1 : 0.3; clicked => { Photo.up(); } } }
+                VerticalLayout {
+                    alignment: center; horizontal-stretch: 1;
+                    Text { text: Photo.folder; color: Theme.fg-1; font-size: Metrics.font-lg; font-weight: 600; overflow: elide; }
+                    Text { text: Photo.listing ? "Reading the folder…" : Photo.summary; color: Theme.fg-a2; font-size: Metrics.font-xs; overflow: elide; }
+                }
+                VerticalLayout { alignment: center; SecondaryButton { size: ButtonSize.sm; text: Photo.newest ? "Newest first" : "By name"; clicked => { Photo.sort(); } } }
+                VerticalLayout { alignment: center; PrimaryButton { size: ButtonSize.sm; text: "Open folder"; clicked => { Photo.pick-folder(); } } }
+            }
+        }
+        list := ListView {
+            property <length> room: self.width - 24px;
+            property <int> cols: max(2, floor(self.room / 178px));
+            property <length> cell: self.room / self.cols;
+            property <int> rows: ceil(Photo.items.length / self.cols);
+            property <int> first: max(0, floor(-self.content-y / self.cell)) * self.cols;
+            property <int> last: self.first + (ceil(self.height / self.cell) + 1) * self.cols;
+            function load() { Photo.window(self.first, self.last); }
+            changed cols => { Photo.columns = self.cols; self.load(); }
+            changed first => { self.load(); }
+            changed last => { self.load(); }
+            init => { Photo.columns = self.cols; self.load(); }
+            property <int> tick: Photo.list-tick;
+            changed tick => { self.content-y = 0; self.load(); }
+            // Keep the tile the keys are on in view.
+            property <int> sel: Photo.selected;
+            changed sel => {
+                let top = floor(self.sel / self.cols) * self.cell;
+                if (top < -self.content-y) { self.content-y = -top; }
+                else if (top + self.cell > self.height - self.content-y) { self.content-y = self.height - top - self.cell; }
+            }
+            for r in self.rows: Rectangle {
+                height: list.cell;
+                for c in list.cols: Rectangle {
+                    property <int> i: r * list.cols + c;
+                    x: 12px + c * list.cell; width: list.cell; height: list.cell;
+                    if self.i < Photo.items.length: Tile {
+                        x: 5px; y: 5px; width: parent.width - 10px; height: parent.height - 10px;
+                        it: Photo.items[parent.i]; current: parent.i == Photo.selected;
+                        clicked => { Photo.open-item(parent.i); }
+                    }
+                }
+            }
+        }
+    }
+    if Photo.items.length == 0 && !Photo.listing: EmptyState {
+        y: 120px; width: 100%;
+        icon: "pictures"; title: "No pictures here";
+        sentence: "Choose another folder, or drop a picture on the window.";
+        primary-text: "Open folder";
+        primary => { Photo.pick-folder(); }
+    }
+}
+
+// ---------- the picture, with zoom and pan ----------
+component Canvas inherits Rectangle {
+    // The left button draws or crops instead of moving the picture.
+    in property <bool> busy;
+    // Space around the fitted picture.
+    in property <length> margin;
+    callback activity();
+    callback double-clicked();
+    out property <length> pic-x: pic.x;
+    out property <length> pic-y: pic.y;
+    out property <length> pic-w: pic.width;
+    out property <length> pic-h: pic.height;
+    clip: true;
+    out property <float> fit: max(0.001, min(1, min((root.width - 2 * root.margin) / (max(1, Photo.pw) * 1phx), (root.height - 2 * root.margin) / (max(1, Photo.ph) * 1phx))));
+    // 0 = fit
+    property <float> zoom;
+    out property <float> scale: root.zoom > 0 ? root.zoom : root.fit;
+    property <length> pan-x;
+    property <length> pan-y;
+    pure function limit(v: length, size: length, room: length) -> length {
+        let over = max(0px, (size - room) / 2);
+        clamp(v, -over, over)
+    }
+    function zoom-to(to: float, mx: length, my: length) {
+        let next = clamp(to, min(root.fit, 0.05), 16);
+        // The point under the pointer stays where it is.
+        let k = next / root.scale;
+        let cx = mx - root.width / 2;
+        let cy = my - root.height / 2;
+        root.pan-x = root.limit(cx - (cx - root.pan-x) * k, Photo.pw * 1phx * next, root.width);
+        root.pan-y = root.limit(cy - (cy - root.pan-y) * k, Photo.ph * 1phx * next, root.height);
+        root.zoom = next <= root.fit * 1.001 ? 0 : next;
+        root.sharp();
+    }
+    function sharp() {
+        if (!Photo.has-full && Photo.mode == PhotoMode.view && Photo.pw * root.scale > Photo.small.width * 1.02) { Photo.want-full(); }
+    }
+    function reset() { root.zoom = 0; root.pan-x = 0; root.pan-y = 0; }
+    property <int> view-tick: Photo.view-tick;
+    changed view-tick => { root.reset(); }
+    changed fit => { root.sharp(); }
+    property <int> zoom-tick: Photo.zoom-tick;
+    changed zoom-tick => {
+        let mx = root.width / 2;
+        let my = root.height / 2;
+        if (Photo.zoom-op == "in") { root.zoom-to(root.scale * 1.25, mx, my); }
+        else if (Photo.zoom-op == "out") { root.zoom-to(root.scale / 1.25, mx, my); }
+        else if (Photo.zoom-op == "full") { root.zoom-to(1, mx, my); }
+        else { root.reset(); }
+    }
+    pic := Image {
+        width: Photo.pw * 1phx * root.scale;
+        height: Photo.ph * 1phx * root.scale;
+        x: (root.width - self.width) / 2 + root.pan-x;
+        y: (root.height - self.height) / 2 + root.pan-y;
+        source: Photo.has-full && Photo.mode == PhotoMode.view && self.width / 1phx > Photo.small.width * 1.02 ? Photo.full : Photo.small;
+        image-fit: fill;
+        // Single pixels stay sharp when far in.
+        image-rendering: root.scale >= 4 ? ImageRendering.pixelated : ImageRendering.smooth;
+        accessible-role: image; accessible-label: Photo.name;
+    }
+    @children
+    property <length> grab-x;
+    property <length> grab-y;
+    property <bool> panning;
+    ta := TouchArea {
+        mouse-cursor: root.busy ? MouseCursor.crosshair : root.panning ? MouseCursor.grabbing : root.zoom > 0 ? MouseCursor.grab : MouseCursor.default;
+        function send(what: string) {
+            Photo.pointer(what, (self.mouse-x - pic.x) / 1px, (self.mouse-y - pic.y) / 1px, pic.width / 1px, pic.height / 1px);
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                if (root.busy && e.button == PointerEventButton.left) { self.send("down"); }
+                else if (e.button == PointerEventButton.left || e.button == PointerEventButton.middle) {
+                    root.panning = true;
+                    root.grab-x = self.mouse-x - root.pan-x;
+                    root.grab-y = self.mouse-y - root.pan-y;
+                } else if (e.button == PointerEventButton.back) { Photo.step(-1); }
+                else if (e.button == PointerEventButton.forward) { Photo.step(1); }
+            } else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                if (root.panning) { root.panning = false; }
+                else if (root.busy) { self.send("up"); }
+            } else if (e.kind == PointerEventKind.move) {
+                root.activity();
+                if (root.panning) {
+                    root.pan-x = root.limit(self.mouse-x - root.grab-x, pic.width, root.width);
+                    root.pan-y = root.limit(self.mouse-y - root.grab-y, pic.height, root.height);
+                } else if (root.busy && self.pressed) { self.send("move"); }
+            }
+        }
+        double-clicked => { if (!root.busy) { root.double-clicked(); } }
+        scroll-event(e) => {
+            root.activity();
+            if (e.delta-y != 0) { root.zoom-to(root.scale * (e.delta-y > 0 ? 1.18 : 1 / 1.18), self.mouse-x, self.mouse-y); }
+            accept
+        }
+    }
+}
+
+// Round button over the picture.
+component Arrow inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    callback clicked();
+    width: 44px; height: 44px; border-radius: 22px;
+    background: ta.has-hover ? Theme.accent : Theme.media-chip;
+    TriIcon { x: 10px; y: 10px; name: root.icon; tint: Theme.on-media; accent-tint: Theme.on-media; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } accessible-role: button; accessible-label: root.label; }
+}
+
+component Bar inherits Rectangle {
+    background: Theme.panel(Theme.bar-solid, 0.93);
+    // Nothing under the bar gets its clicks.
+    TouchArea { }
+    HorizontalLayout { padding-left: 8px; padding-right: 8px; spacing: Metrics.space-1; @children }
+}
+component BarButton inherits VerticalLayout {
+    in property <string> duo;
+    in property <string> tip;
+    in property <bool> active;
+    in property <bool> enabled: true;
+    callback clicked();
+    alignment: center;
+    IconButton { duo: root.duo; tip: root.tip; active: root.active; opacity: root.enabled ? 1 : 0.3; clicked => { if (root.enabled) { root.clicked(); } } }
+}
+
+component Viewer inherits Rectangle {
+    in property <bool> fullscreen;
+    background: Theme.stage;
+    // Bars hide in fullscreen while the mouse rests.
+    property <bool> awake: true;
+    property <bool> bars: !root.fullscreen || root.awake;
+    timer := Timer { interval: 2.5s; running: root.fullscreen && root.awake; triggered => { root.awake = false; } }
+    function wake() { root.awake = true; if (root.fullscreen) { timer.restart(); } }
+    canvas := Canvas {
+        x: 0; y: root.fullscreen ? 0 : 44px;
+        width: 100%; height: root.fullscreen ? parent.height : parent.height - 44px - 76px;
+        margin: root.fullscreen ? 0px : 12px;
+        activity => { root.wake(); }
+        double-clicked => { Playback.toggle-fullscreen(); }
+    }
+    if Photo.loading: Text { text: "Loading…"; color: Theme.fg-a2; font-size: Metrics.font-base; }
+    if Photo.error != "": EmptyState { width: 100%; y: parent.height / 2 - 90px; icon: "pictures"; title: "Cannot show this picture"; sentence: Photo.error; }
+    if root.bars && Photo.can-prev: Arrow { x: 14px; y: canvas.y + (canvas.height - self.height) / 2; icon: "arrow-left"; label: "Previous picture"; clicked => { root.wake(); Photo.step(-1); } }
+    if root.bars && Photo.can-next: Arrow { x: parent.width - self.width - 14px; y: canvas.y + (canvas.height - self.height) / 2; icon: "arrow-right"; label: "Next picture"; clicked => { root.wake(); Photo.step(1); } }
+    if root.bars: Bar {
+        y: 0; height: 44px; width: 100%;
+        BarButton { duo: "arrow-left"; tip: "Back (Esc)"; clicked => { Photo.close(); } }
+        BarButton { duo: "grid"; tip: "All pictures of the folder (G)"; clicked => { Photo.gallery(); } }
+        VerticalLayout {
+            alignment: center; horizontal-stretch: 1; padding-left: 6px;
+            Text { text: Photo.name; color: Theme.fg-1; font-size: Metrics.font-md; font-weight: 600; overflow: elide; }
+            Text { text: Photo.position + (Photo.info != "" ? "  ·  " + Photo.info : ""); color: Theme.fg-a2; font-size: Metrics.font-xs; overflow: elide; }
+        }
+        BarButton { duo: "zoom-out"; tip: "Zoom out (-)"; clicked => { Photo.zoom-op = "out"; Photo.zoom-tick += 1; } }
+        Rectangle {
+            width: 50px;
+            Text { text: round(canvas.scale * 100) + " %"; color: zt.has-hover ? Theme.fg-1 : Theme.fg-2; font-size: Metrics.font-sm; }
+            zt := TouchArea {
+                mouse-cursor: pointer; accessible-role: button; accessible-label: "Fit or full size";
+                clicked => { Photo.zoom-op = canvas.scale > canvas.fit * 1.01 ? "fit" : "full"; Photo.zoom-tick += 1; }
+            }
+        }
+        BarButton { duo: "zoom-in"; tip: "Zoom in (+)"; clicked => { Photo.zoom-op = "in"; Photo.zoom-tick += 1; } }
+        BarButton { duo: "rotate-right"; tip: "Rotate (R)"; enabled: Photo.pw > 0; clicked => { Photo.turn(1); } }
+        BarButton { duo: "copy-picture"; tip: "Copy the picture (Ctrl+C)"; enabled: Photo.pw > 0; clicked => { Photo.copy(); } }
+        BarButton { duo: "folder"; tip: "Show in Explorer"; clicked => { Photo.reveal(); } }
+        BarButton { duo: "fullscreen"; tip: "Fullscreen (F)"; active: root.fullscreen; clicked => { Playback.toggle-fullscreen(); } }
+        VerticalLayout { alignment: center; PrimaryButton { size: ButtonSize.sm; text: "Edit"; enabled: Photo.pw > 0; clicked => { Photo.edit(); } } }
+    }
+    if root.bars && Photo.strip.length > 1: Rectangle {
+        y: parent.height - 76px; height: 76px; width: 100%; clip: true;
+        background: Theme.panel(Theme.bar-solid, 0.93);
+        TouchArea { scroll-event(e) => { if (e.delta-y != 0) { Photo.step(e.delta-y > 0 ? -1 : 1); } accept } }
+        for it[i] in Photo.strip: Rectangle {
+            property <bool> on: i == Photo.strip-current;
+            x: parent.width / 2 + (i - Photo.strip-current) * 66px - 30px; y: 8px; width: 60px; height: 60px;
+            border-radius: Metrics.radius-sm; clip: true; background: Theme.bg-a1;
+            if it.has-thumb: Image { width: 100%; height: 100%; source: it.thumb; image-fit: cover; opacity: parent.on || st.has-hover ? 1 : 0.6; }
+            if self.on: Rectangle { border-width: 2px; border-color: Theme.accent; border-radius: Metrics.radius-sm; }
+            st := TouchArea { mouse-cursor: pointer; clicked => { Photo.strip-pick(i); } accessible-role: button; accessible-label: it.name; }
+        }
+    }
+}
+
+// ---------- editor ----------
+component TabButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> active;
+    callback clicked();
+    height: 54px; horizontal-stretch: 1; border-radius: Metrics.radius-md;
+    background: root.active ? Theme.accent-bg : ta.has-hover ? Theme.bg-a1 : transparent;
+    TriIcon { y: 7px; width: 22px; height: 22px; name: root.icon; tint: root.active ? Theme.fg-1 : Theme.fg-2; }
+    Text { y: 33px; text: root.label; font-size: Metrics.font-xs; color: root.active ? Theme.fg-1 : Theme.fg-a1; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } accessible-role: tab; accessible-label: root.label; accessible-item-selected: root.active; }
+}
+component Chip inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> active;
+    callback clicked();
+    height: root.icon != "" ? 52px : 30px; horizontal-stretch: 1; border-radius: Metrics.radius-md;
+    background: root.active ? Theme.accent-bg : ta.has-hover ? Theme.bg-a1 : Theme.bg-a3;
+    border-width: root.active ? 1px : 0px; border-color: Theme.accent;
+    if root.icon != "": TriIcon { y: 7px; width: 20px; height: 20px; name: root.icon; tint: Theme.fg-1; }
+    Text {
+        y: root.icon != "" ? 31px : (parent.height - self.height) / 2;
+        text: root.label; font-size: root.icon != "" ? Metrics.font-xs : Metrics.font-sm; color: root.active ? Theme.fg-1 : Theme.fg-2;
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } accessible-role: button; accessible-label: root.label; accessible-item-selected: root.active; }
+}
+component SliderRow inherits VerticalLayout {
+    in property <string> label;
+    in property <float> value;
+    in property <float> minimum: -1;
+    in property <float> maximum: 1;
+    in property <string> shown: round(root.value * 100);
+    callback changed(float);
+    spacing: 3px;
+    HorizontalLayout {
+        Text { text: root.label; color: Theme.fg-2; font-size: Metrics.font-sm; horizontal-stretch: 1; }
+        Text { text: root.shown; color: Theme.fg-a2; font-size: Metrics.font-sm; }
+    }
+    Slider {
+        live: true; ticks: 1; label: root.label; value: root.value; minimum: root.minimum; maximum: root.maximum;
+        step: (root.maximum - root.minimum) / 200;
+        // The middle holds, so 0 is easy to hit.
+        changed(v) => { root.changed(root.minimum < 0 && abs(v) < (root.maximum - root.minimum) * 0.012 ? 0 : v); }
+    }
+}
+
+component CropTab inherits VerticalLayout {
+    spacing: Metrics.space-3; alignment: start;
+    Title { text: "Shape"; }
+    for row in ceil(Photo.ratios.length / 3): HorizontalLayout {
+        spacing: 6px;
+        for c in 3: Chip {
+            property <string> r: Photo.ratios[row * 3 + c];
+            visible: self.r != "";
+            label: self.r; active: self.r == Photo.ratio;
+            clicked => { Photo.set-ratio(self.r); }
+        }
+    }
+    Title { text: "Turn"; }
+    HorizontalLayout {
+        spacing: 6px;
+        Chip { icon: "rotate-left"; label: "Left"; clicked => { Photo.rotate(3); } }
+        Chip { icon: "rotate-right"; label: "Right"; clicked => { Photo.rotate(1); } }
+        Chip { icon: "flip-h"; label: "Mirror"; clicked => { Photo.flip(true); } }
+        Chip { icon: "flip-v"; label: "Flip"; clicked => { Photo.flip(false); } }
+    }
+    SliderRow { label: "Straighten"; value: Photo.angle; minimum: -45; maximum: 45; shown: round(Photo.angle * 10) / 10 + "°"; changed(v) => { Photo.set-angle(v); } }
+    Hint { text: "Drag the frame or its corners. Everything outside is cut off when you save."; }
+}
+component AdjustTab inherits VerticalLayout {
+    spacing: Metrics.space-3; alignment: start;
+    for s in Photo.sliders: SliderRow { label: s.label; value: s.value; minimum: s.minimum; changed(v) => { Photo.slide(s.id, v); } }
+}
+component LooksTab inherits VerticalLayout {
+    spacing: 8px; alignment: start;
+    for row in ceil(Photo.looks.length / 2): HorizontalLayout {
+        spacing: 8px;
+        for c in 2: Rectangle {
+            property <int> i: row * 2 + c;
+            property <bool> on: self.i == Photo.look;
+            visible: self.i < Photo.looks.length;
+            height: 104px; horizontal-stretch: 1; border-radius: Metrics.radius-md; clip: true;
+            background: self.on ? Theme.accent-bg : lt.has-hover ? Theme.bg-a1 : Theme.bg-a3;
+            Image { x: 4px; y: 4px; width: parent.width - 8px; height: 74px; source: Photo.looks[parent.i].thumb; image-fit: cover; }
+            Text { y: 82px; text: Photo.looks[parent.i].label; color: parent.on ? Theme.fg-1 : Theme.fg-2; font-size: Metrics.font-sm; }
+            if self.on: Rectangle { border-width: 2px; border-color: Theme.accent; border-radius: Metrics.radius-md; }
+            lt := TouchArea { mouse-cursor: pointer; clicked => { Photo.set-look(parent.i); } accessible-role: button; accessible-label: Photo.looks[parent.i].label; accessible-item-selected: parent.on; }
+        }
+    }
+}
+component Tool inherits Chip {
+    in property <string> id;
+    active: Photo.tool == root.id;
+    clicked => { Photo.tool = root.id; }
+}
+component DrawTab inherits VerticalLayout {
+    spacing: Metrics.space-3; alignment: start;
+    Title { text: "Tool"; }
+    HorizontalLayout {
+        spacing: 6px;
+        Tool { id: "pen"; icon: "pen"; label: "Pen"; }
+        Tool { id: "marker"; icon: "marker"; label: "Marker"; }
+        Tool { id: "arrow"; icon: "arrow"; label: "Arrow"; }
+        Tool { id: "text"; icon: "text"; label: "Text"; }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        Tool { id: "box"; icon: "box"; label: "Box"; }
+        Tool { id: "ellipse"; icon: "ellipse"; label: "Circle"; }
+        Tool { id: "hide"; icon: "hide"; label: "Hide"; }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    if Photo.tool == "text": TextField { placeholder: "Your text"; text <=> Photo.text; }
+    if Photo.tool == "text": Hint { text: "Then click where it should go."; }
+    if Photo.tool == "hide": Hint { text: "Drag over names, faces or numbers. What is under it is gone in the saved file."; }
+    if Photo.tool != "hide": Title { text: "Colour"; }
+    if Photo.tool != "hide": Rectangle {
+        height: 30px;
+        for c[i] in Photo.colors: Rectangle {
+            x: i * (parent.width - 26px) / max(1, Photo.colors.length - 1); width: 26px; height: 26px; border-radius: 13px;
+            background: c.value; border-width: i == Photo.color ? 3px : 1px; border-color: i == Photo.color ? Theme.accent-bright : Theme.divider;
+            TouchArea { mouse-cursor: pointer; clicked => { Photo.color = i; } accessible-role: button; accessible-label: c.label; accessible-item-selected: i == Photo.color; }
+        }
+    }
+    if Photo.tool != "hide": Title { text: Photo.tool == "text" ? "Size" : "Width"; }
+    if Photo.tool != "hide": Segmented {
+        label: "Width"; options: ["S", "M", "L", "XL"]; value: Photo.width == 0 ? "S" : Photo.width == 1 ? "M" : Photo.width == 2 ? "L" : "XL";
+        selected(v) => { Photo.width = v == "S" ? 0 : v == "M" ? 1 : v == "L" ? 2 : 3; }
+    }
+    SecondaryButton { size: ButtonSize.sm; text: "Remove all drawings"; clicked => { Photo.clear-marks(); } }
+}
+
+component Editor inherits Rectangle {
+    background: Theme.stage;
+    canvas := Canvas {
+        x: 0; y: 44px; width: parent.width - side.width; height: parent.height - 44px;
+        margin: 24px;
+        busy: Photo.tab == PhotoTab.crop || Photo.tab == PhotoTab.draw;
+        // Crop frame
+        if Photo.tab == PhotoTab.crop && !Photo.comparing: Rectangle {
+            x: canvas.pic-x; y: canvas.pic-y; width: canvas.pic-w; height: canvas.pic-h;
+            property <length> l: Photo.crop-x * self.width;
+            property <length> t: Photo.crop-y * self.height;
+            property <length> w: Photo.crop-w * self.width;
+            property <length> h: Photo.crop-h * self.height;
+            Rectangle { x: 0; y: 0; width: 100%; height: parent.t; background: Theme.scrim; }
+            Rectangle { x: 0; y: parent.t + parent.h; width: 100%; height: parent.height - self.y; background: Theme.scrim; }
+            Rectangle { x: 0; y: parent.t; width: parent.l; height: parent.h; background: Theme.scrim; }
+            Rectangle { x: parent.l + parent.w; y: parent.t; width: parent.width - self.x; height: parent.h; background: Theme.scrim; }
+            Rectangle {
+                x: parent.l; y: parent.t; width: parent.w; height: parent.h;
+                border-width: 1px; border-color: Theme.on-media;
+                for i in 2: Rectangle { x: parent.width * (i + 1) / 3; width: 1px; height: 100%; background: Theme.on-media-dim; }
+                for i in 2: Rectangle { y: parent.height * (i + 1) / 3; height: 1px; width: 100%; background: Theme.on-media-dim; }
+                for i in 4: Rectangle {
+                    x: mod(i, 2) == 0 ? -4px : parent.width - 10px; y: i < 2 ? -4px : parent.height - 10px;
+                    width: 14px; height: 14px; border-radius: 7px; background: Theme.accent; border-width: 2px; border-color: Theme.on-media;
+                }
+            }
+        }
+        // The mark being drawn
+        if Photo.draft != "": Path {
+            x: canvas.pic-x; y: canvas.pic-y; width: canvas.pic-w; height: canvas.pic-h;
+            viewbox-width: self.width / 1px; viewbox-height: self.height / 1px;
+            commands: Photo.draft; stroke-width: Photo.draft-width; stroke-line-cap: round;
+            stroke: Photo.colors[Photo.color].value.with-alpha(Photo.tool == "marker" ? 0.45 : 1);
+            fill: Photo.draft-filled ? Theme.media-chip : transparent;
+        }
+    }
+    side := Rectangle {
+        x: parent.width - self.width; y: 44px; width: 292px; height: parent.height - 44px;
+        background: Theme.bg-a4;
+        TouchArea { }
+        VerticalLayout {
+            HorizontalLayout {
+                padding: 8px; spacing: 4px;
+                TabButton { icon: "crop"; label: "Crop"; active: Photo.tab == PhotoTab.crop; clicked => { Photo.set-tab(PhotoTab.crop); } }
+                TabButton { icon: "adjust"; label: "Adjust"; active: Photo.tab == PhotoTab.adjust; clicked => { Photo.set-tab(PhotoTab.adjust); } }
+                TabButton { icon: "looks"; label: "Filters"; active: Photo.tab == PhotoTab.looks; clicked => { Photo.set-tab(PhotoTab.looks); } }
+                TabButton { icon: "paint"; label: "Draw"; active: Photo.tab == PhotoTab.draw; clicked => { Photo.set-tab(PhotoTab.draw); } }
+            }
+            scroll := ScrollView {
+                vertical-stretch: 1;
+                content-width: self.width;
+                content-height: max(self.height, body.preferred-height);
+                body := VerticalLayout {
+                    width: scroll.width; alignment: start; padding: 14px; padding-top: 6px;
+                    if Photo.tab == PhotoTab.crop: CropTab { }
+                    if Photo.tab == PhotoTab.adjust: AdjustTab { }
+                    if Photo.tab == PhotoTab.looks: LooksTab { }
+                    if Photo.tab == PhotoTab.draw: DrawTab { }
+                }
+            }
+        }
+    }
+    Bar {
+        y: 0; height: 44px; width: 100%;
+        VerticalLayout { alignment: center; FlatButton { size: ButtonSize.sm; text: "Cancel"; clicked => { Photo.cancel(); } } }
+        VerticalLayout {
+            alignment: center; horizontal-stretch: 1; padding-left: 6px;
+            Text { text: Photo.name; color: Theme.fg-1; font-size: Metrics.font-md; font-weight: 600; overflow: elide; }
+            Text { text: Photo.info + "  ·  " + round(canvas.scale * 100) + " %"; color: Theme.fg-a2; font-size: Metrics.font-xs; overflow: elide; }
+        }
+        BarButton { duo: "undo"; tip: "Undo (Ctrl+Z)"; enabled: Photo.can-undo; clicked => { Photo.undo(); } }
+        BarButton { duo: "redo"; tip: "Redo (Ctrl+Y)"; enabled: Photo.can-redo; clicked => { Photo.redo(); } }
+        BarButton { duo: "compare"; tip: "Show the original"; active: Photo.comparing; enabled: Photo.changed-any; clicked => { Photo.compare(!Photo.comparing); } }
+        BarButton { duo: "replay"; tip: "Start over"; enabled: Photo.changed-any; clicked => { Photo.reset(); } }
+        VerticalLayout { alignment: center; PrimaryButton { size: ButtonSize.sm; text: "Save"; enabled: Photo.changed-any; clicked => { Photo.save(); } } }
+    }
+}
+
+component SaveSheet inherits Rectangle {
+    background: Theme.scrim;
+    TouchArea { clicked => { if (!Photo.saving) { Photo.save-open = false; } } scroll-event(e) => { accept } }
+    Rectangle {
+        width: 400px; height: sheet.preferred-height; background: Theme.surface; border-radius: Metrics.radius-xl;
+        border-width: 1px; border-color: Theme.popup-line; drop-shadow-blur: 24px; drop-shadow-color: Theme.shadow;
+        TouchArea { }
+        sheet := VerticalLayout {
+            padding: 20px; spacing: Metrics.space-3;
+            Text { text: "Save picture"; color: Theme.fg-1; font-size: Metrics.font-h3; font-weight: 600; }
+            Title { text: "Size"; }
+            Segmented { label: "Size"; options: Photo.sizes; value: Photo.size; selected(v) => { Photo.size = v; } }
+            Hint { text: "Longest side in pixels. A smaller picture is never made larger."; }
+            if Photo.quality-used: SliderRow { label: "JPEG quality"; value: Photo.quality; minimum: 40; maximum: 100; shown: round(Photo.quality) + " %"; changed(v) => { Photo.quality = v; } }
+            if Photo.has-details: HorizontalLayout {
+                spacing: Metrics.space-2;
+                VerticalLayout {
+                    horizontal-stretch: 1; alignment: center;
+                    Title { text: "Keep photo details"; }
+                    Hint { text: "Date, camera and the place it was taken"; }
+                }
+                VerticalLayout { alignment: center; Toggle { label: "Keep photo details"; on: Photo.details; toggled => { Photo.details = !Photo.details; } } }
+            }
+            HorizontalLayout {
+                spacing: Metrics.space-2; padding-top: 6px;
+                if Photo.replaceable: SecondaryButton { horizontal-stretch: 1; text: "Replace original"; enabled: !Photo.saving; clicked => { Photo.save-over(); } }
+                PrimaryButton { horizontal-stretch: 1; text: Photo.saving ? "Saving…" : "Save a copy…"; enabled: !Photo.saving; clicked => { Photo.save-copy(); } }
+            }
+        }
+    }
+}
+
+export component PhotoView inherits Rectangle {
+    in property <bool> fullscreen;
+    // Keeps clicks away from the player underneath.
+    TouchArea { scroll-event(e) => { accept } }
+    if Photo.mode == PhotoMode.grid: Gallery { width: 100%; height: 100%; }
+    if Photo.mode == PhotoMode.view: Viewer { width: 100%; height: 100%; fullscreen: root.fullscreen; }
+    if Photo.mode == PhotoMode.edit: Editor { width: 100%; height: 100%; }
+    if Photo.save-open: SaveSheet { width: 100%; height: 100%; }
+}

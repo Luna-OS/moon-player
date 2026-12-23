@@ -72,6 +72,7 @@ pub fn close(a: &AppWindow, o: Overlay) {
             l.set_query("".into());
             l.invoke_search("".into());
         }
+        Overlay::Photo => crate::photo::back(a),
         Overlay::Karaoke => {
             plugins::command(lyrics::ID, "karaoke", &["off".into()]);
             a.global::<crate::Overlays>().set_karaoke_open(false);

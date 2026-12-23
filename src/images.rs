@@ -187,11 +187,7 @@ fn decode_in(pics: &Path, src: &Path, size: u32) -> Option<Decoded> {
             }
         }
     }
-    let img = match image::ImageReader::open(src)
-        .and_then(|r| r.with_guessed_format())
-        .map_err(image::ImageError::IoError)
-        .and_then(|r| r.decode())
-    {
+    let img = match crate::photo::file::decode(src) {
         Ok(img) => img,
         Err(e) => {
             // A missing file is not worth a line (deleted covers, stale cache entries).
@@ -287,14 +283,22 @@ thread_local! {
 
 fn worker() -> Sender<Key> {
     let (tx, rx) = channel::<Key>();
-    let _ = std::thread::Builder::new()
-        .name("vivi-images".into())
-        .spawn(move || {
-            while let Ok(k) = rx.recv() {
+    // Three threads: a folder of photos from a camera takes one of them long.
+    let rx = std::sync::Arc::new(std::sync::Mutex::new(rx));
+    for _ in 0..3 {
+        let rx = rx.clone();
+        let _ = std::thread::Builder::new()
+            .name("vivi-images".into())
+            .spawn(move || loop {
+                let k = match rx.lock() {
+                    Ok(rx) => rx.recv(),
+                    Err(_) => return,
+                };
+                let Ok(k) = k else { return };
                 let d = decode(&k.0, k.1);
                 let _ = slint::invoke_from_event_loop(move || finish(k, d));
-            }
-        });
+            });
+    }
     tx
 }
 

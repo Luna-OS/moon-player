@@ -31,12 +31,21 @@ qrcode = { version = "0.14", default-features = false }
 # Station logos: sniffed, shrunk to 128 px and re-encoded (Slint already links image with these).
 # WebP: YouTube and other sites serve thumbnails / covers as WebP (image-webp is already
 # linked through resvg).
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+# GIF, BMP, TIFF and ICO: the picture viewer (src/photo/).
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "tiff", "ico"] }
+# Drawing and writing on pictures, and copying them.
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+ab_glyph = "0.2"
+arboard = { version = "3.6", default-features = false, features = ["image-data"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # setpriority for the Auto-tagger's background fingerprint (already in the tree via mpv/zbus deps).
 libc = "0.2"
 zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+
+[target.'cfg(windows)'.dependencies]
+# Windows' own picture codecs (HEIC, AVIF, JPEG XL) and the Pictures folder (src/photo/wic.rs).
+windows = { version = "0.62", features = ["Win32_Graphics_Imaging", "Win32_System_Com", "Win32_UI_Shell"] }
 
 [build-dependencies]
 slint-build = "1.8"
